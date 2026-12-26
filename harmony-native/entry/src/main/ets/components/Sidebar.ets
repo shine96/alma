@@ -27,11 +27,23 @@ export struct Sidebar {
   @State paletteQuery: string = '';
   @State paletteSel: number = 0;
 
+  // QA-BUG-002: ArkUI V1 only re-renders the element that actually read a
+  // state variable during build. AppState is a plain singleton, so every
+  // render-time read goes through `s()` / these accessors, which read `rev`
+  // (@StorageLink('almaRev'), bumped by AppState.bump()). Reading rev in the
+  // same expression registers that element as a dependent of almaRev, so a
+  // bump() re-runs it and the fresh AppState values are rendered.
+  private touch(): number {
+    return this.rev;
+  }
+
   private state(): AppState {
+    this.touch();
     return AppState.I;
   }
 
   private sections(): ThreadSection[] {
+    this.touch();
     const s = AppState.I;
     return buildSections(s.threads, s.workspaces, s.selectedProject, this.query, s.threadSort);
   }
@@ -49,6 +61,7 @@ export struct Sidebar {
   }
 
   private paletteRows(): PaletteItem[] {
+    this.touch();
     return paletteItems(AppState.I.threads, this.paletteQuery);
   }
 
@@ -232,7 +245,7 @@ export struct Sidebar {
           .fontColor(paletteFor(isDarkNow()).text)
           .padding({ top: 16, bottom: 8 })
         List() {
-          ForEach(projectChoices(AppState.I.workspaces), (c: ProjectChoice) => {
+          ForEach(projectChoices(this.state().workspaces), (c: ProjectChoice) => {
             ListItem() {
               Text(c.label)
                 .fontSize(15)

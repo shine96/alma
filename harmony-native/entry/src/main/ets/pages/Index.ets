@@ -26,6 +26,30 @@ struct Index {
   private mdListener: mediaquery.MediaQueryListener | null = null;
   private started: boolean = false;
 
+  // QA-BUG-002: ArkUI V1 registers a re-render dependency only when a state
+  // variable is read inside the build closure of the element being rendered.
+  // AppState is a plain singleton, so every render-time read of it goes through
+  // these helpers; they touch `rev` (@StorageLink, bumped by AppState.bump())
+  // so the calling element subscribes to the next change.
+  private touch(): number {
+    return this.rev;
+  }
+
+  private connState(): string {
+    this.touch();
+    return AppState.I.connState;
+  }
+
+  private viewMode(): string {
+    this.touch();
+    return AppState.I.view;
+  }
+
+  private hasCurrent(): boolean {
+    this.touch();
+    return AppState.I.current !== null;
+  }
+
   aboutToAppear(): void {
     if (!this.started) {
       this.started = true;
@@ -116,9 +140,9 @@ struct Index {
 
   @Builder
   MainPane() {
-    if (AppState.I.view === 'settings') {
+    if (this.viewMode() === 'settings') {
       SettingsView({ compact: this.widthClass === 'compact', onBack: () => this.backToChats() })
-    } else if (AppState.I.view === 'trash') {
+    } else if (this.viewMode() === 'trash') {
       TrashView({ onBack: () => this.backToChats() })
     } else {
       ChatView({ compact: this.widthClass === 'compact' })
@@ -127,11 +151,11 @@ struct Index {
 
   @Builder
   CompactPane() {
-    if (AppState.I.view === 'settings') {
+    if (this.viewMode() === 'settings') {
       SettingsView({ compact: true, onBack: () => this.backToChats() })
-    } else if (AppState.I.view === 'trash') {
+    } else if (this.viewMode() === 'trash') {
       TrashView({ onBack: () => this.backToChats() })
-    } else if (AppState.I.current !== null) {
+    } else if (this.hasCurrent()) {
       ChatView({
         compact: true,
         onBack: () => {
@@ -145,7 +169,7 @@ struct Index {
 
   build() {
     Stack() {
-      if (AppState.I.connState === 'online') {
+      if (this.connState() === 'online') {
         if (this.widthClass === 'compact') {
           this.CompactPane()
         } else {

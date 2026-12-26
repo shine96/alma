@@ -16,6 +16,21 @@ export struct SettingsView {
   @State newAddress: string = '';
   @State addMessage: string = '';
 
+  // QA-BUG-002: ArkUI V1 only re-renders the element that actually read a
+  // state variable during build. AppState is a plain singleton, so every
+  // render-time read goes through `s()`, which reads `rev`
+  // (@StorageLink('almaRev'), bumped by AppState.bump()). Reading rev in the
+  // same expression registers that element as a dependent of almaRev, so a
+  // bump() re-runs it and the fresh AppState values are rendered.
+  private touch(): number {
+    return this.rev;
+  }
+
+  private s(): AppState {
+    this.touch();
+    return AppState.I;
+  }
+
   private async addComputer(): Promise<void> {
     const raw = this.newAddress.trim();
     if (raw.length === 0) {
@@ -46,8 +61,8 @@ export struct SettingsView {
   AppearanceChip(label: string, value: Appearance) {
     Text(label)
       .fontSize(14)
-      .fontColor(AppState.I.appearance === value ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary)
-      .backgroundColor(AppState.I.appearance === value ? paletteFor(isDarkNow()).accentSoft : paletteFor(isDarkNow()).surfaceAlt)
+      .fontColor(this.s().appearance === value ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary)
+      .backgroundColor(this.s().appearance === value ? paletteFor(isDarkNow()).accentSoft : paletteFor(isDarkNow()).surfaceAlt)
       .padding({ left: 18, right: 18, top: 9, bottom: 9 })
       .borderRadius(18)
       .onClick(() => AppState.I.setAppearance(value))
@@ -79,25 +94,25 @@ export struct SettingsView {
             Column({ space: 8 }) {
               Row() {
                 Column({ space: 2 }) {
-                  Text(AppState.I.health !== null && AppState.I.health!.name !== null ? AppState.I.health!.name as string : (AppState.I.activeServer() !== null ? (AppState.I.activeServer() as SavedServer).name : 'Computer'))
+                  Text(this.s().health !== null && this.s().health!.name !== null ? this.s().health!.name as string : (this.s().activeServer() !== null ? (this.s().activeServer() as SavedServer).name : 'Computer'))
                     .fontSize(16)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(paletteFor(isDarkNow()).text)
-                  Text(AppState.I.activeServer() !== null ? (AppState.I.activeServer() as SavedServer).url : '')
+                  Text(this.s().activeServer() !== null ? (this.s().activeServer() as SavedServer).url : '')
                     .fontSize(12.5)
                     .fontColor(paletteFor(isDarkNow()).textTertiary)
                 }
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
 
-                Text(AppState.I.socketConnected ? '● Live' : (AppState.I.connState === 'online' ? '○ Reconnecting' : '○ Offline'))
+                Text(this.s().socketConnected ? '● Live' : (this.s().connState === 'online' ? '○ Reconnecting' : '○ Offline'))
                   .fontSize(12)
-                  .fontColor(AppState.I.socketConnected ? paletteFor(isDarkNow()).ok : paletteFor(isDarkNow()).textTertiary)
+                  .fontColor(this.s().socketConnected ? paletteFor(isDarkNow()).ok : paletteFor(isDarkNow()).textTertiary)
               }
               .width('100%')
 
-              if (AppState.I.health !== null && AppState.I.health!.version !== null) {
-                Text('Alma on the computer: ' + AppState.I.health!.version)
+              if (this.s().health !== null && this.s().health!.version !== null) {
+                Text('Alma on the computer: ' + this.s().health!.version)
                   .fontSize(12.5)
                   .fontColor(paletteFor(isDarkNow()).textSecondary)
                   .width('100%')
@@ -133,13 +148,13 @@ export struct SettingsView {
             .borderRadius(14)
 
             // ---- Saved computers
-            if (AppState.I.servers.length > 0) {
+            if (this.s().servers.length > 0) {
               this.SectionTitle('Saved computers')
               Column({ space: 6 }) {
-                ForEach(AppState.I.servers, (s: SavedServer) => {
+                ForEach(this.s().servers, (s: SavedServer) => {
                   Row({ space: 8 }) {
                     Column({ space: 2 }) {
-                      Text((s.name.length > 0 ? s.name : s.url) + (s.id === AppState.I.activeServerId ? '  · current' : ''))
+                      Text((s.name.length > 0 ? s.name : s.url) + (s.id === this.s().activeServerId ? '  · current' : ''))
                         .fontSize(14.5)
                         .fontColor(paletteFor(isDarkNow()).text)
                         .maxLines(1)
@@ -153,7 +168,7 @@ export struct SettingsView {
                     .alignItems(HorizontalAlign.Start)
                     .layoutWeight(1)
 
-                    if (s.id !== AppState.I.activeServerId) {
+                    if (s.id !== this.s().activeServerId) {
                       Text('Switch')
                         .fontSize(13)
                         .fontColor(paletteFor(isDarkNow()).accent)
@@ -227,13 +242,13 @@ export struct SettingsView {
             // ---- Default model
             this.SectionTitle('Default model for new chats')
             Column() {
-              if (AppState.I.models.length === 0) {
+              if (this.s().models.length === 0) {
                 Text('No models are available. Add a provider on your computer first.')
                   .fontSize(13)
                   .fontColor(paletteFor(isDarkNow()).textSecondary)
                   .padding(12)
               }
-              ForEach(AppState.I.models, (m: ModelInfo) => {
+              ForEach(this.s().models, (m: ModelInfo) => {
                 Row({ space: 8 }) {
                   Column({ space: 1 }) {
                     Text(m.name)
@@ -248,7 +263,7 @@ export struct SettingsView {
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1)
 
-                  if (AppState.I.settings.defaultModel === m.id) {
+                  if (this.s().settings.defaultModel === m.id) {
                     Text('✓')
                       .fontSize(16)
                       .fontColor(paletteFor(isDarkNow()).accent)

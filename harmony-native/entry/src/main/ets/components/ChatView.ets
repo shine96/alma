@@ -27,7 +27,28 @@ export struct ChatView {
   @State lastCount: number = -1;
   private scroller: Scroller = new Scroller();
 
+  // QA-BUG-002: ArkUI V1 only re-renders the element that actually read a
+  // state variable during build. AppState is a plain singleton, so every
+  // render-time read goes through `s()` / these accessors, which read `rev`
+  // (@StorageLink('almaRev'), bumped by AppState.bump()). Reading rev in the
+  // same expression registers that element as a dependent of almaRev, so a
+  // bump() re-runs it and the fresh AppState values are rendered.
+  private touch(): number {
+    return this.rev;
+  }
+
+  private s(): AppState {
+    this.touch();
+    return AppState.I;
+  }
+
+  private connState(): string {
+    this.touch();
+    return AppState.I.connState;
+  }
+
   private model(): ThreadModel | null {
+    this.touch();
     return AppState.I.current;
   }
 
@@ -82,6 +103,7 @@ export struct ChatView {
   }
 
   private selectedModel(): ModelInfo | null {
+    this.touch();
     return AppState.I.modelById(this.selectedModelId());
   }
 
@@ -99,6 +121,7 @@ export struct ChatView {
   }
 
   private socketLive(): boolean {
+    this.touch();
     const s = AppState.I;
     return s.connState === 'online' && s.socketConnected;
   }
@@ -289,7 +312,7 @@ export struct ChatView {
     Column() {
       this.SheetHeader('Model')
       List() {
-        ForEach(AppState.I.models, (m: ModelInfo) => {
+        ForEach(this.s().models, (m: ModelInfo) => {
           ListItem() {
             Row({ space: 8 }) {
               Column({ space: 2 }) {
@@ -337,14 +360,14 @@ export struct ChatView {
       .width('100%')
       .scrollBar(BarState.Auto)
 
-      if (AppState.I.models.length === 0) {
+      if (this.s().models.length === 0) {
         Text('No models yet. Add a provider on your computer first.')
           .fontSize(13)
           .fontColor(paletteFor(isDarkNow()).textSecondary)
           .padding(20)
       }
 
-      if (this.selectedModelId() !== null && AppState.I.settings.defaultModel !== this.selectedModelId()) {
+      if (this.selectedModelId() !== null && this.s().settings.defaultModel !== this.selectedModelId()) {
         Divider().color(paletteFor(isDarkNow()).border)
         Text('Set ' + this.modelLabel() + ' as default for new chats')
           .fontSize(13.5)
@@ -534,7 +557,7 @@ export struct ChatView {
     Column() {
       this.SheetHeader('Move to project')
       List() {
-        ForEach(projectChoices(AppState.I.workspaces), (c: ProjectChoice) => {
+        ForEach(projectChoices(this.s().workspaces), (c: ProjectChoice) => {
           ListItem() {
             Row() {
               Text(c.label)
@@ -819,11 +842,11 @@ export struct ChatView {
         if (!this.socketLive()) {
           Row({ space: 8 }) {
             LoadingProgress().width(14).height(14).color(paletteFor(isDarkNow()).warn)
-            Text(AppState.I.connState === 'online' ? 'Reconnecting to your computer…' : 'Offline — showing the messages already loaded')
+            Text(this.connState() === 'online' ? 'Reconnecting to your computer…' : 'Offline — showing the messages already loaded')
               .fontSize(12.5)
               .fontColor(paletteFor(isDarkNow()).warn)
               .layoutWeight(1)
-            if (AppState.I.connState !== 'online') {
+            if (this.connState() !== 'online') {
               Text('Reconnect')
                 .fontSize(12.5)
                 .fontColor(paletteFor(isDarkNow()).accent)

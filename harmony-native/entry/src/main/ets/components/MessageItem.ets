@@ -209,8 +209,16 @@ export struct ToolView {
 export struct FilePartView {
   @Prop part: Part;
   @StorageProp('almaThemeTick') themeTick: number = 0;
+  // QA-BUG-002: imageUrl() reads AppState.I (the server base url), so this
+  // element must also depend on almaRev to re-render when the server changes.
+  @StorageProp('almaRev') rev: number = 0;
+
+  private touch(): number {
+    return this.rev;
+  }
 
   private imageUrl(): string {
+    this.touch();
     const url = this.part.url;
     if (url === null || url.length === 0) {
       return '';

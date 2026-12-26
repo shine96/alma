@@ -15,6 +15,30 @@ export struct ConnectView {
   @State busy: boolean = false;
   private autoTried: boolean = false;
 
+  // QA-BUG-002: ArkUI V1 registers a re-render dependency only when a state
+  // variable is read inside the build closure of the element being rendered.
+  // AppState is a plain singleton, so every render-time read of it goes through
+  // these helpers; they touch `rev` (@StorageLink, bumped by AppState.bump())
+  // so the calling element subscribes to the next change.
+  private touch(): number {
+    return this.rev;
+  }
+
+  private connState(): string {
+    this.touch();
+    return AppState.I.connState;
+  }
+
+  private connError(): string {
+    this.touch();
+    return AppState.I.connError;
+  }
+
+  private servers(): SavedServer[] {
+    this.touch();
+    return AppState.I.servers;
+  }
+
   aboutToAppear(): void {
     this.takePendingLink();
   }
@@ -81,11 +105,12 @@ export struct ConnectView {
   }
 
   private statusLine(): string {
-    if (AppState.I.connState === 'connecting') {
+    const state = this.connState();
+    if (state === 'connecting') {
       return 'Connecting…';
     }
-    if (AppState.I.connState === 'error') {
-      return AppState.I.connError;
+    if (state === 'error') {
+      return this.connError();
     }
     return '';
   }
@@ -158,10 +183,10 @@ export struct ConnectView {
           .border({ width: 1, color: paletteFor(isDarkNow()).border })
           .borderRadius(16)
 
-          if (this.statusLine().length > 0 || AppState.I.connError.length > 0) {
-            Text(this.statusLine().length > 0 ? this.statusLine() : AppState.I.connError)
+          if (this.statusLine().length > 0 || this.connError().length > 0) {
+            Text(this.statusLine().length > 0 ? this.statusLine() : this.connError())
               .fontSize(13)
-              .fontColor(AppState.I.connState === 'error' ? paletteFor(isDarkNow()).danger : paletteFor(isDarkNow()).textSecondary)
+              .fontColor(this.connState() === 'error' ? paletteFor(isDarkNow()).danger : paletteFor(isDarkNow()).textSecondary)
               .textAlign(TextAlign.Center)
               .width('100%')
           }
@@ -173,7 +198,7 @@ export struct ConnectView {
               .width('100%')
               .lineHeight(19)
           }
-          if (this.busy || AppState.I.connState === 'connecting') {
+          if (this.busy || this.connState() === 'connecting') {
             LoadingProgress()
               .width(30)
               .height(30)
@@ -181,14 +206,14 @@ export struct ConnectView {
           }
 
           // Saved computers
-          if (AppState.I.servers.length > 0) {
+          if (this.servers().length > 0) {
             Column({ space: 8 }) {
               Text('SAVED COMPUTERS')
                 .fontSize(11)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(paletteFor(isDarkNow()).textTertiary)
                 .width('100%')
-              ForEach(AppState.I.servers, (s: SavedServer) => {
+              ForEach(this.servers(), (s: SavedServer) => {
                 Row({ space: 10 }) {
                   Column({ space: 2 }) {
                     Text(s.name.length > 0 ? s.name : s.url)

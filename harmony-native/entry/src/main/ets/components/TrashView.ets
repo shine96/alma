@@ -13,6 +13,21 @@ export struct TrashView {
   @StorageProp('almaThemeTick') themeTick: number = 0;
   @State confirmId: string = '';
 
+  // QA-BUG-002: ArkUI V1 only re-renders the element that actually read a
+  // state variable during build. AppState is a plain singleton, so every
+  // render-time read goes through `s()` / these accessors, which read `rev`
+  // (@StorageLink('almaRev'), bumped by AppState.bump()). Reading rev in the
+  // same expression registers that element as a dependent of almaRev, so a
+  // bump() re-runs it and the fresh AppState values are rendered.
+  private touch(): number {
+    return this.rev;
+  }
+
+  private trash(): ChatThread[] {
+    this.touch();
+    return AppState.I.trash;
+  }
+
   aboutToAppear(): void {
     AppState.I.loadTrash();
   }
@@ -39,7 +54,7 @@ export struct TrashView {
       .width('100%')
       .padding({ top: 8, bottom: 8 })
 
-      if (AppState.I.trash.length === 0) {
+      if (this.trash().length === 0) {
         Column({ space: 8 }) {
           Text('Nothing in Recently Deleted')
             .fontSize(15)
@@ -55,7 +70,7 @@ export struct TrashView {
         .justifyContent(FlexAlign.Center)
       } else {
         List({ space: 8 }) {
-          ForEach(AppState.I.trash, (t: ChatThread) => {
+          ForEach(this.trash(), (t: ChatThread) => {
             ListItem() {
               Column({ space: 8 }) {
                 Row({ space: 8 }) {
