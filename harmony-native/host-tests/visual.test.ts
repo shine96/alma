@@ -1,0 +1,113 @@
+// M2a-5 visual parity guards (source-level).
+//
+// Android parity: icons come from the same Lucide symbol table as
+// android-native (design/SymIcons.kt), colours and radii come from
+// design/Theme.kt (Magpie graphite, not the indigo palette the first
+// HarmonyOS pass used). No Unicode glyph may stand in for an icon.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const ets = join(here, '..', '..', 'entry', 'src', 'main', 'ets');
+const componentsDir = join(ets, 'components');
+
+const theme = readFileSync(join(ets, 'theme', 'Theme.ets'), 'utf-8');
+const icons = readFileSync(join(ets, 'components', 'Icon.ets'), 'utf-8');
+const sym = readFileSync(join(ets, 'theme', 'SymIcons.ets'), 'utf-8');
+
+test('components draw icons with Icon, never with a Unicode glyph placeholder', () => {
+  for (const f of readdirSync(componentsDir)) {
+    if (!f.endsWith('.ets')) continue;
+    const src = readFileSync(join(componentsDir, f), 'utf-8');
+    const hits = src.match(/Text\('[^\w\s]{1,3}'\)/g) ?? [];
+    assert.deepEqual(hits, [], `${f} still renders a glyph as an icon: ${hits.join(', ')}`);
+    const quoted = src.match(/'[＋💬★↕⚙↑■✕✓▸▾⋯]+'/gu) ?? [];
+    assert.deepEqual(quoted, [], `${f} still uses a Unicode glyph placeholder: ${quoted.join(', ')}`);
+  }
+});
+
+test('Theme carries the Android graphite palette (design/Theme.kt P.*)', () => {
+  for (const hex of ['#45474E', '#C6C8CE', '#F4F4F6', '#1C1C21', '#EDEDF1', '#F1F1F4', '#2D2D33', '#E3E3E8', '#333339', '#D64545', '#F28B82', '#C9923A', '#C99A4C']) {
+    assert.ok(theme.includes(hex), `Theme.ets is missing the Android token ${hex}`);
+  }
+  assert.ok(!theme.includes('#4F46E5') && !theme.includes('#8B90FF'), 'indigo accent from the pre-parity theme is still there');
+});
+
+test('Theme exposes the Android Radius / Spacing tokens', () => {
+  assert.ok(theme.includes('static readonly bubble: number = 20'), 'Radius.bubble must be 20');
+  assert.ok(theme.includes('static readonly composer: number = 22'), 'Radius.composer must be 22');
+  assert.ok(theme.includes('static readonly code: number = 12'), 'Radius.code must be 12');
+  assert.ok(theme.includes('static readonly chip: number = 14'), 'Radius.chip must be 14');
+  assert.ok(theme.includes('static readonly gutter: number = 16'), 'Spacing.gutter must be 16');
+  assert.ok(theme.includes('static readonly messageGap: number = 18'), 'Spacing.messageGap must be 18');
+  assert.ok(theme.includes('static readonly card: number = 26'), 'Radius.card must be 26');
+  assert.ok(theme.includes('static readonly row: number = 12'), 'Radius.row must be 12');
+});
+
+test('the Lucide symbol table is the full Android set (206 symbols)', () => {
+  const names = sym.match(/m\.set\('/g) ?? [];
+  assert.equal(names.length, 206, `expected 206 symbols, got ${names.length}`);
+  for (const name of ['StarFill', 'FolderFill', 'SquareFill', 'CircleCheckFill', 'CircleXFill', 'CircleAlertFill', 'HandFill', 'CameraFill', 'ArrowUpBold', 'ChevronLeft', 'Settings', 'RotateCw']) {
+    assert.ok(sym.includes(`m.set('${name}'`), `symbol ${name} missing from SymIcons.ets`);
+  }
+  assert.ok(sym.includes('export const SYM_STROKE: number = 1.55'), 'default stroke must stay 1.55');
+});
+
+test('Icon renders through Path with the 24 viewport and scales by transform', () => {
+  assert.ok(icons.includes('SYM_VIEWPORT'), 'Icon must use the 24-unit viewport');
+  assert.ok(icons.includes('strokeLineCap(LineCapStyle.Round)') && icons.includes('strokeLineJoin(LineJoinStyle.Round)'),
+    'stroke caps/joins must be round like Compose ImageVector');
+  assert.ok(icons.includes('.scale('), 'Icon must scale the whole glyph so stroke widths scale too');
+  assert.ok(icons.includes('iconSize'), 'property must be iconSize (not size — collides with CustomComponent.size)');
+});
+
+test('layout metrics follow the Android source (checklist §3)', () => {
+  const read = (f: string) => readFileSync(join(ets, f), 'utf-8');
+  const sidebar = read('components/Sidebar.ets');
+  const msg = read('components/MessageItem.ets');
+  const chat = read('components/ChatView.ets');
+  const connect = read('components/ConnectView.ets');
+  const index = read('pages/Index.ets');
+
+  // B2: sidebar width = max(260, w*0.4) below 820, else 340 (ThreadsView.kt:2157)
+  assert.ok(index.includes('Math.max(260, w * 0.4)'), 'sidebar width formula missing');
+  // B5: selected sidebar row is 12dp rounded (ThreadsView.kt:1847)
+  assert.ok(sidebar.includes('.borderRadius(12)'), 'sidebar selected row radius must be 12');
+  assert.ok(sidebar.includes('this.isOpen(t) ? 6 : 16'), 'selected row must keep the 16dp gutter');
+  // C1/C2: user bubble 20dp radius, 15/10 padding (MessageRow.kt:566-567)
+  assert.ok(msg.includes('.borderRadius(20)'), 'bubble radius must be 20');
+  assert.ok(msg.includes('left: 15, right: 15, top: 10, bottom: 10'), 'bubble padding must be 15/10');
+  // C4: 16dp gutter (MessageRow.kt:502) and C3: 48dp right reserve (MessageRow.kt:512)
+  assert.ok(msg.includes('.padding({ left: 16, right: 16 })'), 'message gutter must be 16');
+  assert.ok(msg.includes('.padding({ left: 48 })'), 'bubble must leave 48vp on the left');
+  // C5: messageGap 18 (Theme.kt:161), C6: composer radius 22 (ComposerBarLayout.kt:44)
+  assert.ok(chat.includes('List({ space: 18'), 'message gap must be 18');
+  assert.ok(chat.includes('.borderRadius(22)'), 'composer radius must be 22');
+  // A2/A6: 88dp app icon on 22dp corners, primary button 64dp / 14dp radius (PairingView.kt:51-66)
+  assert.ok(connect.includes("$r('app.media.app_icon')") && connect.includes('.borderRadius(22)'), 'app icon block missing');
+  assert.ok(connect.includes('.height(64)') && connect.includes('.borderRadius(14)'), 'primary button must be 64/14');
+});
+
+test('layout follow-ups from checklist v1 (A7, C4/C9/C10/C11)', () => {
+  const read = (f: string) => readFileSync(join(ets, f), 'utf-8');
+  const chat = read('components/ChatView.ets');
+  const connect = read('components/ConnectView.ets');
+  // A7: "Paste a pairing link" entry (PairingView.kt:69-72)
+  assert.ok(connect.includes("Text('Paste a pairing link')"), 'Paste a pairing link entry missing');
+  assert.ok(connect.includes("name: 'ScanQrCode'"), 'primary scan button must carry the qrcode symbol');
+  assert.ok(connect.includes('@Builder\n  PasteDialog()') && connect.includes("TextInput({ text: this.pastedLink, placeholder: 'alma://connect?…' })"), 'paste dialog must mirror the PairingView IosAlert field');
+  // A9: footnote copy + 13sp (PairingView.kt:74-77, Type.kt footnote)
+  assert.ok(connect.includes("Text('On your computer, open Alma → Settings → Remote Access.')"), 'footnote copy must match PairingView');
+  // C4: message gutter 16 (MessageRow.kt:502)
+  assert.ok(chat.includes('.padding({ left: 16, right: 16, top: 10 })'), 'message list gutter must be 16');
+  // C9: input 36 min / 6 lines max (ComposerView.kt:1561, 1623)
+  assert.ok(chat.includes('.constraintSize({ minHeight: 36, maxHeight: 146 })') && chat.includes('.maxLines(6)'), 'composer input height limits must match');
+  // C10: placeholder "Message Alma" (ComposerView.kt:1573)
+  assert.ok(chat.includes("placeholder: 'Message Alma'"), 'placeholder must be "Message Alma"');
+  // C11: top bar title 15sp semibold (TitleCapsule.kt:79, Type.kt:131)
+  assert.ok(chat.includes('Text(this.titleText())\n          .fontSize(15)\n          .fontWeight(600)'), 'header title must be 15sp semibold');
+});

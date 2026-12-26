@@ -10,6 +10,7 @@ import {
 } from '../model/Models';
 import { AppState } from '../state/AppState';
 import { isDarkNow, paletteFor } from '../theme/Theme';
+import { Icon } from './Icon';
 import { MarkdownView } from './MarkdownView';
 
 @Component
@@ -37,15 +38,15 @@ export struct ReasoningView {
   build() {
     Column({ space: 4 }) {
       Row({ space: 6 }) {
-        Text('✦')
-          .fontSize(12)
-          .fontColor(paletteFor(isDarkNow()).accent)
+        Icon({ name: 'Sparkle', iconSize: 12, tint: paletteFor(isDarkNow()).accent })
         Text(this.label())
           .fontSize(12.5)
           .fontColor(paletteFor(isDarkNow()).textSecondary)
-        Text(this.open || this.streaming() ? '▾' : '▸')
-          .fontSize(11)
-          .fontColor(paletteFor(isDarkNow()).textTertiary)
+        Icon({
+          name: this.open || this.streaming() ? 'ChevronDown' : 'ChevronRight',
+          iconSize: 11,
+          tint: paletteFor(isDarkNow()).textTertiary
+        })
       }
       .padding({ top: 4, bottom: 4 })
       .onClick(() => {
@@ -132,9 +133,7 @@ export struct ToolView {
   build() {
     Column() {
       Row({ space: 8 }) {
-        Text('⚙')
-          .fontSize(13)
-          .fontColor(paletteFor(isDarkNow()).textSecondary)
+        Icon({ name: 'Wrench', iconSize: 13, tint: paletteFor(isDarkNow()).textSecondary })
         Text(this.part.toolName !== null ? this.part.toolName as string : 'tool')
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
@@ -145,9 +144,11 @@ export struct ToolView {
         Text(this.stateLabel())
           .fontSize(11)
           .fontColor(this.stateColor())
-        Text(this.open ? '▾' : '▸')
-          .fontSize(11)
-          .fontColor(paletteFor(isDarkNow()).textTertiary)
+        Icon({
+          name: this.open ? 'ChevronDown' : 'ChevronRight',
+          iconSize: 11,
+          tint: paletteFor(isDarkNow()).textTertiary
+        })
       }
       .width('100%')
       .padding({ left: 10, right: 10, top: 8, bottom: 8 })
@@ -237,7 +238,7 @@ export struct FilePartView {
           .borderRadius(12)
       } else {
         Row({ space: 6 }) {
-          Text('📎').fontSize(13)
+          Icon({ name: 'Paperclip', iconSize: 13, tint: paletteFor(isDarkNow()).textSecondary })
           Text(this.part.filename !== null ? this.part.filename as string : (this.part.mediaType ?? 'file'))
             .fontSize(13)
             .fontColor(paletteFor(isDarkNow()).textSecondary)
@@ -270,9 +271,9 @@ export struct MessageItem {
 
   build() {
     Column({ space: 8 }) {
+      // (outer gutter comes from the modifier below)
       if (this.message.role === Role.User) {
         Row() {
-          Blank()
           Column({ space: 6 }) {
             ForEach(this.message.parts, (part: Part, idx: number) => {
               if (part.kind === PartKind.Text) {
@@ -289,12 +290,14 @@ export struct MessageItem {
             }, (part: Part, idx: number) => 'u' + idx.toString())
           }
           .alignItems(HorizontalAlign.Start)
-          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .padding({ left: 15, right: 15, top: 10, bottom: 10 })
           .backgroundColor(paletteFor(isDarkNow()).bubbleUser)
-          .borderRadius(18)
-          .constraintSize({ maxWidth: '86%' })
+          .borderRadius(20)
         }
         .width('100%')
+        .justifyContent(FlexAlign.End)
+        // MessageRow.kt:512: the bubble may take all but 48dp of the row.
+        .padding({ left: 48 })
         .onClick(() => {
           // tap does nothing on a user bubble; long press copies
         })
@@ -340,5 +343,7 @@ export struct MessageItem {
       }
     }
     .width('100%')
+    // MessageRow.kt:502: the row sits on the 16dp gutter on both sides.
+    .padding({ left: 16, right: 16 })
   }
 }

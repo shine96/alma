@@ -7,6 +7,7 @@ import { ChatThread, Workspace } from '../model/Models';
 import { AppState } from '../state/AppState';
 import { PaletteItem, ProjectChoice, ThreadSection, ThreadSort, buildSections, paletteItems, paletteMove, projectChoices, sectionRenderKey, threadRenderKey } from '../state/ThreadGrouping';
 import { isDarkNow, paletteFor } from '../theme/Theme';
+import { Icon } from './Icon';
 
 @Component
 export struct Sidebar {
@@ -46,6 +47,12 @@ export struct Sidebar {
     this.touch();
     const s = AppState.I;
     return buildSections(s.threads, s.workspaces, s.selectedProject, this.query, s.threadSort);
+  }
+
+  private isOpen(t: ChatThread): boolean {
+    this.touch();
+    const cur = AppState.I.current;
+    return cur !== null && cur.threadId === t.id;
   }
 
   private isCollapsed(key: string): boolean {
@@ -132,21 +139,25 @@ export struct Sidebar {
       .layoutWeight(1)
 
       if (t.isFavorited) {
-        Text('★')
-          .fontSize(11)
-          .fontColor(paletteFor(isDarkNow()).accent)
+        Icon({ name: 'StarFill', iconSize: 11, tint: paletteFor(isDarkNow()).star })
       }
       if (t.isGenerating) {
-        Text('●')
-          .fontSize(9)
-          .fontColor(paletteFor(isDarkNow()).accent)
+        Circle({ width: 6, height: 6 })
+          .fill(paletteFor(isDarkNow()).accent)
       }
     }
     .width('100%')
-    .padding({ left: 10, right: 10, top: 9, bottom: 9 })
-    .borderRadius(10)
-    .backgroundColor(this.state().current !== null && this.state().current?.threadId === t.id
-      ? paletteFor(isDarkNow()).selected : Color.Transparent)
+    // ThreadsView.kt:1847-1854: the open row sits 10dp in from the edge on a
+    // 12dp-rounded Sys.fill; every row's content keeps a 16dp gutter.
+    .padding({
+      left: this.isOpen(t) ? 6 : 16,
+      right: this.isOpen(t) ? 6 : 16,
+      top: 9,
+      bottom: 9
+    })
+    .margin({ left: this.isOpen(t) ? 10 : 0, right: this.isOpen(t) ? 10 : 0 })
+    .borderRadius(12)
+    .backgroundColor(this.isOpen(t) ? paletteFor(isDarkNow()).selected : Color.Transparent)
     .onClick(() => this.onOpenThread(t.id))
     .gesture(LongPressGesture().onAction(() => {
       this.actionId = t.id;
@@ -318,38 +329,35 @@ export struct Sidebar {
             .fontSize(21)
             .fontWeight(FontWeight.Bold)
             .fontColor(paletteFor(isDarkNow()).text)
-          Text(this.state().connState === 'online' ? (this.state().socketConnected ? '●' : '○') : '○')
-            .fontSize(10)
-            .fontColor(this.state().socketConnected ? paletteFor(isDarkNow()).ok : paletteFor(isDarkNow()).textTertiary)
+          Circle({ width: 8, height: 8 })
+            .fill(this.state().socketConnected ? paletteFor(isDarkNow()).ok : Color.Transparent)
+            .stroke(this.state().socketConnected ? paletteFor(isDarkNow()).ok : paletteFor(isDarkNow()).textTertiary)
+            .strokeWidth(1.5)
             .margin({ left: 2 })
           Blank()
-          Text(this.state().threadSort === 'pinned' ? '★' : '↕')
-            .fontSize(15)
-            .fontColor(this.state().threadSort === 'pinned' ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary)
+          Icon({
+            name: this.state().threadSort === 'pinned' ? 'StarFill' : 'ArrowUpDown',
+            iconSize: 15,
+            tint: this.state().threadSort === 'pinned' ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary
+          })
             .padding(6)
             .onClick(() => {
               AppState.I.setThreadSort(AppState.I.threadSort === 'pinned' ? 'recent' : 'pinned');
             })
-          Text('⌘K')
-            .fontSize(12)
-            .fontColor(paletteFor(isDarkNow()).textSecondary)
+          Icon({ name: 'Search', iconSize: 15, tint: paletteFor(isDarkNow()).textSecondary })
             .padding(6)
             .onClick(() => this.openPalette())
-          Text('↻')
-            .fontSize(18)
-            .fontColor(paletteFor(isDarkNow()).textSecondary)
+          Icon({ name: 'RotateCw', iconSize: 18, tint: paletteFor(isDarkNow()).textSecondary })
             .padding(8)
             .onClick(() => {
               AppState.I.refreshAll();
             })
-          Text('⚙')
-            .fontSize(18)
-            .fontColor(paletteFor(isDarkNow()).textSecondary)
+          Icon({ name: 'Settings', iconSize: 18, tint: paletteFor(isDarkNow()).textSecondary })
             .padding(8)
             .onClick(() => this.onOpenSettings())
         }
         .width('100%')
-        .padding({ left: 14, right: 8, top: 10, bottom: 4 })
+        .padding({ left: 16, right: 8, top: 10, bottom: 4 })
 
         // Search
         TextInput({ text: this.query, placeholder: 'Search chats' })
@@ -381,10 +389,7 @@ export struct Sidebar {
 
         // New chat
         Row({ space: 8 }) {
-          Text('＋')
-            .fontSize(16)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(paletteFor(isDarkNow()).onAccent)
+          Icon({ name: 'SquarePen', iconSize: 16, tint: paletteFor(isDarkNow()).onAccent })
           Text('New chat')
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
@@ -440,9 +445,11 @@ export struct Sidebar {
             ForEach(this.sections(), (sec: ThreadSection) => {
               ListItem() {
                 Row({ space: 6 }) {
-                  Text(this.isCollapsed(sec.key) ? '▸' : '▾')
-                    .fontSize(10)
-                    .fontColor(paletteFor(isDarkNow()).textTertiary)
+                  Icon({
+                    name: this.isCollapsed(sec.key) ? 'ChevronRight' : 'ChevronDown',
+                    iconSize: 10,
+                    tint: paletteFor(isDarkNow()).textTertiary
+                  })
                   Text(sec.title.toUpperCase())
                     .fontSize(11)
                     .fontWeight(FontWeight.Medium)
@@ -475,9 +482,7 @@ export struct Sidebar {
         // Footer
         Divider().color(paletteFor(isDarkNow()).border)
         Row({ space: 8 }) {
-          Text('🗑')
-            .fontSize(14)
-            .fontColor(paletteFor(isDarkNow()).textSecondary)
+          Icon({ name: 'Trash', iconSize: 14, tint: paletteFor(isDarkNow()).textSecondary })
           Text('Recently deleted')
             .fontSize(13)
             .fontColor(paletteFor(isDarkNow()).textSecondary)
@@ -546,9 +551,11 @@ export struct Sidebar {
               ForEach(this.paletteRows(), (item: PaletteItem, idx: number) => {
                 ListItem() {
                   Row({ space: 10 }) {
-                    Text(item.thread === null ? '＋' : '💬')
-                      .fontSize(14)
-                      .fontColor(paletteFor(isDarkNow()).accent)
+                    Icon({
+                      name: item.thread === null ? 'Plus' : 'MessageCircle',
+                      iconSize: 15,
+                      tint: paletteFor(isDarkNow()).accent
+                    })
                     Text(item.thread === null ? 'New Chat' : displayTitle((item.thread as ChatThread).title))
                       .fontSize(14.5)
                       .fontColor(paletteFor(isDarkNow()).text)

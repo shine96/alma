@@ -23,6 +23,7 @@ struct Index {
   @StorageProp('almaThemeTick') themeTick: number = 0;
   @StorageProp('almaSystemDark') systemDark: boolean = false;
   @State widthClass: string = 'compact';
+  @State windowW: number = 0;
   private lgListener: mediaquery.MediaQueryListener | null = null;
   private mdListener: mediaquery.MediaQueryListener | null = null;
   private started: boolean = false;
@@ -111,6 +112,16 @@ struct Index {
     }
   }
 
+  // ThreadsView.kt:2157: below 820dp the sidebar takes max(260, width*0.4);
+  // from 820dp up it is a fixed 340dp.
+  private sidebarWidth(): number {
+    const w = this.windowW;
+    if (w <= 0) {
+      return this.widthClass === 'expanded' ? 340 : 270;
+    }
+    return w < 820 ? Math.max(260, w * 0.4) : 340;
+  }
+
   onRev(): void {
     const toast = AppState.I.toast;
     if (toast.length > 0) {
@@ -195,7 +206,7 @@ struct Index {
             Column() {
               this.SidebarPane()
             }
-            .width(this.widthClass === 'medium' ? 300 : 340)
+            .width(this.sidebarWidth())
             .height('100%')
 
             Divider()
@@ -224,6 +235,7 @@ struct Index {
     .onAreaChange((_old: Area, now: Area) => {
       const w = now.width as number;
       if (w > 0) {
+        this.windowW = w;
         this.updateClass(w >= 600, w >= 840);
       }
     })

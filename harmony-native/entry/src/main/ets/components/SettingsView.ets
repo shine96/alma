@@ -6,6 +6,7 @@
 import { ModelInfo } from '../model/Models';
 import { AppState, Appearance, SavedServer } from '../state/AppState';
 import { isDarkNow, paletteFor } from '../theme/Theme';
+import { Icon } from './Icon';
 
 @Component
 export struct SettingsView {
@@ -72,9 +73,7 @@ export struct SettingsView {
     Column() {
       // Header
       Row({ space: 8 }) {
-        Text('‹')
-          .fontSize(30)
-          .fontColor(paletteFor(isDarkNow()).text)
+        Icon({ name: 'ChevronLeft', iconSize: 26, tint: paletteFor(isDarkNow()).text })
           .padding({ left: 10, right: 6 })
           .onClick(() => this.onBack())
         Text('Settings')
@@ -264,9 +263,7 @@ export struct SettingsView {
                   .layoutWeight(1)
 
                   if (this.s().settings.defaultModel === m.id) {
-                    Text('✓')
-                      .fontSize(16)
-                      .fontColor(paletteFor(isDarkNow()).accent)
+                    Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
                   }
                 }
                 .width('100%')

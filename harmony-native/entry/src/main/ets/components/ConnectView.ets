@@ -5,6 +5,7 @@ import { common } from '@kit.AbilityKit';
 import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { AppState, SavedServer } from '../state/AppState';
 import { isDarkNow, paletteFor } from '../theme/Theme';
+import { Icon } from './Icon';
 
 @Component
 export struct ConnectView {
@@ -13,6 +14,8 @@ export struct ConnectView {
   @State address: string = '';
   @State message: string = '';
   @State busy: boolean = false;
+  @State showPaste: boolean = false;
+  @State pastedLink: string = '';
   private autoTried: boolean = false;
 
   // QA-BUG-002: ArkUI V1 registers a re-render dependency only when a state
@@ -104,6 +107,78 @@ export struct ConnectView {
     }
   }
 
+  /**
+   * A2: "Paste a pairing link" (PairingView.kt:69-72 + IosAlert with a field): the dialog's field
+   * takes the alma://connect?u=…&k=…&e2e=1 link; Connect hands it to the same link parser as the
+   * address box (plain u= links connect directly, e2e links are reported as not available yet).
+   */
+  private async applyPasted(): Promise<void> {
+    const link = this.pastedLink.trim();
+    if (link.length === 0) {
+      this.message = 'That isn\'t an Alma pairing link.';
+      this.showPaste = false;
+      return;
+    }
+    this.showPaste = false;
+    this.pastedLink = '';
+    this.address = link;
+    await this.connect();
+  }
+
+  @Builder
+  PasteDialog() {
+    Column({ space: 12 }) {
+      Text('Paste pairing link')
+        .fontSize(17)
+        .fontWeight(600)
+        .fontColor(paletteFor(isDarkNow()).text)
+        .width('100%')
+      TextInput({ text: this.pastedLink, placeholder: 'alma://connect?…' })
+        .fontSize(15)
+        .height(46)
+        .fontColor(paletteFor(isDarkNow()).text)
+        .placeholderColor(paletteFor(isDarkNow()).textTertiary)
+        .backgroundColor(paletteFor(isDarkNow()).inputBg)
+        .border({ width: 1, color: paletteFor(isDarkNow()).border })
+        .borderRadius(12)
+        .onChange((v: string) => {
+          this.pastedLink = v;
+        })
+      Row({ space: 12 }) {
+        Button('Cancel')
+          .fontSize(15.5)
+          .fontWeight(FontWeight.Medium)
+          .layoutWeight(1)
+          .height(44)
+          .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
+          .fontColor(paletteFor(isDarkNow()).text)
+          .borderRadius(12)
+          .onClick(() => {
+            this.showPaste = false;
+            this.pastedLink = '';
+          })
+        Button('Connect')
+          .fontSize(15.5)
+          .fontWeight(FontWeight.Medium)
+          .layoutWeight(1)
+          .height(44)
+          .backgroundColor(paletteFor(isDarkNow()).accent)
+          .fontColor(paletteFor(isDarkNow()).onAccent)
+          .borderRadius(12)
+          .onClick(() => {
+            this.applyPasted();
+          })
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .constraintSize({ maxWidth: 360 })
+    .padding(18)
+    .backgroundColor(paletteFor(isDarkNow()).surface)
+    .border({ width: 1, color: paletteFor(isDarkNow()).border })
+    .borderRadius(16)
+  }
+
   private statusLine(): string {
     const state = this.connState();
     if (state === 'connecting') {
@@ -116,16 +191,25 @@ export struct ConnectView {
   }
 
   build() {
+    Stack() {
     Column() {
       Scroll() {
         Column({ space: 18 }) {
-          Column({ space: 6 }) {
+          Column() {
+            // PairingView.kt:51-53: 88dp app icon, 22dp rounded corners,
+            // then 28dp down to the title and 6dp to the subtitle.
+            Image($r('app.media.app_icon'))
+              .width(88)
+              .height(88)
+              .borderRadius(22)
+              .margin({ bottom: 28 })
             Text('Alma')
               .fontSize(34)
               .fontWeight(FontWeight.Bold)
               .fontColor(paletteFor(isDarkNow()).text)
-            Text('Connect to your computer')
-              .fontSize(15)
+              .margin({ bottom: 6 })
+            Text("Your computer's agent, in your pocket.")
+              .fontSize(17)
               .fontColor(paletteFor(isDarkNow()).textSecondary)
           }
           .width('100%')
@@ -133,7 +217,7 @@ export struct ConnectView {
           .padding({ top: 28, bottom: 6 })
 
           // Address entry
-          Column({ space: 10 }) {
+          Column({ space: 12 }) {
             Text('Computer address')
               .fontSize(12.5)
               .fontColor(paletteFor(isDarkNow()).textTertiary)
@@ -164,21 +248,36 @@ export struct ConnectView {
               .onClick(() => {
                 this.connect();
               })
-            Button('Scan QR code')
+            // PairingView.kt:66-72: prominent button 64dp tall on 14dp corners
+            // with the qrcode.viewfinder symbol, then the text entry below it.
+            Button() {
+              Row({ space: 8 }) {
+                Icon({ name: 'ScanQrCode', iconSize: 20, tint: paletteFor(isDarkNow()).onAccent })
+                Text('Scan QR code')
+                  .fontSize(17)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(paletteFor(isDarkNow()).onAccent)
+              }
+            }
+            .width('100%')
+            .height(64)
+            .backgroundColor(paletteFor(isDarkNow()).accent)
+            .borderRadius(14)
+            .enabled(!this.busy)
+            .onClick(() => {
+              this.scanQr();
+            })
+            Text('Paste a pairing link')
               .fontSize(15)
               .fontWeight(FontWeight.Medium)
-              .width('100%')
-              .height(46)
-              .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
-              .fontColor(paletteFor(isDarkNow()).text)
-              .borderRadius(12)
-              .enabled(!this.busy)
+              .fontColor(paletteFor(isDarkNow()).textSecondary)
+              .padding({ top: 6, bottom: 6 })
               .onClick(() => {
-                this.scanQr();
+                this.showPaste = true;
               })
           }
           .width('100%')
-          .padding(16)
+          .padding({ left: 24, right: 24, top: 16, bottom: 16 })
           .backgroundColor(paletteFor(isDarkNow()).surface)
           .border({ width: 1, color: paletteFor(isDarkNow()).border })
           .borderRadius(16)
@@ -238,9 +337,7 @@ export struct ConnectView {
                     .onClick(() => {
                       AppState.I.connect(s);
                     })
-                  Text('✕')
-                    .fontSize(14)
-                    .fontColor(paletteFor(isDarkNow()).textTertiary)
+                  Icon({ name: 'X', iconSize: 14, tint: paletteFor(isDarkNow()).textTertiary })
                     .padding({ left: 8, right: 4, top: 6, bottom: 6 })
                     .onClick(() => {
                       AppState.I.removeServer(s.id);
@@ -256,13 +353,14 @@ export struct ConnectView {
             .width('100%')
           }
 
-          Text('Tip: on your computer, open Alma → Settings → Remote Access to see its address and pairing link. Both devices need to be on the same network (or reachable by IP).')
-            .fontSize(12)
+          // PairingView.kt:74-77: footnote, tertiary label, 18dp above, 24dp below.
+          Text('On your computer, open Alma → Settings → Remote Access.')
+            .fontSize(13)
             .fontColor(paletteFor(isDarkNow()).textTertiary)
             .lineHeight(18)
             .textAlign(TextAlign.Center)
             .width('100%')
-            .padding({ bottom: 24 })
+            .padding({ top: 18, bottom: 24 })
         }
         .width('100%')
         .constraintSize({ maxWidth: 520 })
@@ -276,5 +374,27 @@ export struct ConnectView {
     .height('100%')
     .backgroundColor(paletteFor(isDarkNow()).bg)
     .justifyContent(FlexAlign.Center)
+    if (this.showPaste) {
+      Column() {
+        Column() {
+          this.PasteDialog()
+        }
+        .onClick(() => {
+          // keep the dialog open when its own field or buttons are tapped
+        })
+      }
+      .width('100%')
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .backgroundColor(paletteFor(isDarkNow()).overlay)
+      .onClick(() => {
+        this.showPaste = false;
+        this.pastedLink = '';
+      })
+    }
+    }
+    .width('100%')
+    .height('100%')
   }
 }

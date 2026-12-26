@@ -11,6 +11,7 @@ import { AppState } from '../state/AppState';
 import { ThreadModel } from '../state/ThreadModel';
 import { ProjectChoice, projectChoices } from '../state/ThreadGrouping';
 import { isDarkNow, paletteFor } from '../theme/Theme';
+import { Icon } from './Icon';
 import { MessageItem } from './MessageItem';
 
 @Component
@@ -345,9 +346,7 @@ export struct ChatView {
                   .borderRadius(6)
               }
               if (this.selectedModelId() === m.id) {
-                Text('✓')
-                  .fontSize(16)
-                  .fontColor(paletteFor(isDarkNow()).accent)
+                Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
               }
             }
             .width('100%')
@@ -402,9 +401,7 @@ export struct ChatView {
             .fontColor(paletteFor(isDarkNow()).text)
             .layoutWeight(1)
           if (this.currentEffort() === opt || (this.currentEffort() === null && opt === '')) {
-            Text('✓')
-              .fontSize(16)
-              .fontColor(paletteFor(isDarkNow()).accent)
+            Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
           }
         }
         .width('100%')
@@ -565,9 +562,7 @@ export struct ChatView {
                 .fontColor(paletteFor(isDarkNow()).text)
                 .layoutWeight(1)
               if (this.thread() !== null && (this.thread() as ChatThread).workspaceId === c.id) {
-                Text('✓')
-                  .fontSize(16)
-                  .fontColor(paletteFor(isDarkNow()).accent)
+                Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
               }
             }
             .width('100%')
@@ -624,16 +619,14 @@ export struct ChatView {
   Header() {
     Row({ space: 8 }) {
       if (this.compact) {
-        Text('‹')
-          .fontSize(30)
-          .fontColor(paletteFor(isDarkNow()).text)
+        Icon({ name: 'ChevronLeft', iconSize: 26, tint: paletteFor(isDarkNow()).text })
           .padding({ left: 10, right: 6 })
           .onClick(() => this.onBack())
       }
       Column({ space: 1 }) {
         Text(this.titleText())
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
+          .fontSize(15)
+          .fontWeight(600)
           .fontColor(paletteFor(isDarkNow()).text)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -651,9 +644,7 @@ export struct ChatView {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: 150 })
-        Text('▾')
-          .fontSize(10)
-          .fontColor(paletteFor(isDarkNow()).textTertiary)
+        Icon({ name: 'ChevronDown', iconSize: 10, tint: paletteFor(isDarkNow()).textTertiary })
       }
       .padding({ left: 10, right: 10, top: 6, bottom: 6 })
       .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
@@ -662,10 +653,7 @@ export struct ChatView {
         this.sheet = 'model';
       })
 
-      Text('⋯')
-        .fontSize(22)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(paletteFor(isDarkNow()).textSecondary)
+      Icon({ name: 'Ellipsis', iconSize: 20, tint: paletteFor(isDarkNow()).textSecondary })
         .padding({ left: 8, right: 10 })
         .onClick(() => {
           this.sheet = 'menu';
@@ -718,43 +706,40 @@ export struct ChatView {
         .padding({ left: 6, right: 6 })
       }
       Row({ space: 8 }) {
-        TextArea({ text: this.inputText, placeholder: 'Message Alma…' })
+        TextArea({ text: this.inputText, placeholder: 'Message Alma' })
           .fontSize(15)
           .fontColor(paletteFor(isDarkNow()).text)
           .placeholderColor(paletteFor(isDarkNow()).textTertiary)
           .backgroundColor(paletteFor(isDarkNow()).inputBg)
-          .borderRadius(20)
+          .borderRadius(22)
           .border({ width: 1, color: paletteFor(isDarkNow()).border })
-          .constraintSize({ minHeight: 42, maxHeight: 160 })
-          .maxLines(7)
+          .constraintSize({ minHeight: 36, maxHeight: 146 })
+          .maxLines(6)
           .layoutWeight(1)
           .onChange((v: string) => {
             this.inputText = v;
           })
 
         if (this.isGenerating()) {
-          Text('■')
-            .fontSize(16)
-            .fontColor(paletteFor(isDarkNow()).danger)
-            .width(42)
-            .height(42)
-            .textAlign(TextAlign.Center)
-            .backgroundColor(paletteFor(isDarkNow()).dangerSoft)
-            .borderRadius(21)
+          Stack({ alignContent: Alignment.Center }) {
+            Icon({ name: 'SquareFill', iconSize: 14, tint: paletteFor(isDarkNow()).danger })
+          }
+          .width(42)
+          .height(42)
+          .backgroundColor(paletteFor(isDarkNow()).dangerSoft)
+          .borderRadius(21)
             .onClick(() => {
               this.doStop();
             })
         }
 
-        Text('↑')
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(paletteFor(isDarkNow()).onAccent)
-          .width(42)
-          .height(42)
-          .textAlign(TextAlign.Center)
-          .backgroundColor(this.inputText.trim().length > 0 ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textTertiary)
-          .borderRadius(21)
+        Stack({ alignContent: Alignment.Center }) {
+          Icon({ name: 'ArrowUpBold', iconSize: 18, tint: paletteFor(isDarkNow()).onAccent })
+        }
+        .width(42)
+        .height(42)
+        .backgroundColor(this.inputText.trim().length > 0 ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textTertiary)
+        .borderRadius(21)
           .opacity(this.inputText.trim().length > 0 ? 1 : 0.5)
           .onClick(() => {
             this.doSend();
@@ -915,7 +900,7 @@ export struct ChatView {
               .layoutWeight(1)
               .justifyContent(FlexAlign.Center)
             } else {
-              List({ space: 14, scroller: this.scroller }) {
+              List({ space: 18, scroller: this.scroller }) {
                 if (this.headItems() > 0) {
                   ListItem() {
                     Row({ space: 8 }) {
@@ -976,7 +961,7 @@ export struct ChatView {
               }
               .width('100%')
               .layoutWeight(1)
-              .padding({ left: this.compact ? 14 : 24, right: this.compact ? 14 : 24, top: 10 })
+              .padding({ left: 16, right: 16, top: 10 })
               .scrollBar(BarState.Auto)
               .edgeEffect(EdgeEffect.Spring)
               .onScrollIndex((start: number, end: number) => {

@@ -5,6 +5,7 @@ import { displayTitle, shortTime } from '../common/Util';
 import { ChatThread } from '../model/Models';
 import { AppState } from '../state/AppState';
 import { isDarkNow, paletteFor } from '../theme/Theme';
+import { Icon } from './Icon';
 
 @Component
 export struct TrashView {
@@ -35,9 +36,7 @@ export struct TrashView {
   build() {
     Column() {
       Row({ space: 8 }) {
-        Text('‹')
-          .fontSize(30)
-          .fontColor(paletteFor(isDarkNow()).text)
+        Icon({ name: 'ChevronLeft', iconSize: 26, tint: paletteFor(isDarkNow()).text })
           .padding({ left: 10, right: 6 })
           .onClick(() => this.onBack())
         Text('Recently deleted')
@@ -45,9 +44,7 @@ export struct TrashView {
           .fontWeight(FontWeight.Bold)
           .fontColor(paletteFor(isDarkNow()).text)
         Blank()
-        Text('↻')
-          .fontSize(18)
-          .fontColor(paletteFor(isDarkNow()).textSecondary)
+        Icon({ name: 'RotateCw', iconSize: 18, tint: paletteFor(isDarkNow()).textSecondary })
           .padding(8)
           .onClick(() => AppState.I.loadTrash())
       }
