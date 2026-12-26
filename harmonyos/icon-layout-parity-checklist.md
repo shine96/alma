@@ -95,10 +95,10 @@
 
 | # | 项 | 安卓 file:line · 期望值 | 鸿蒙现状 file:line · 现状 | 源码差异 |
 |---|---|---|---|---|
-| C1 | 用户气泡圆角 | MessageRow.kt:566 `RoundedCornerShape(20.dp)`（= Theme.kt:153 Radius.bubble） | MessageItem.ets:295 `borderRadius(20)` | 已对齐 |
-| C2 | 用户气泡内边距 | :567 `horizontal 15.dp, vertical 10.dp` | MessageItem.ets:293 `left/right 15, top/bottom 10` | 已对齐 |
-| C3 | 气泡右侧最小留白 | :512 `Spacer(Modifier.width(48.dp))` | MessageItem.ets:300 `.padding({ left: 48 })`（用户行右对齐） | 已对齐 |
-| C4 | 消息左右 gutter | :502 `Theme.Spacing.gutter` 16dp | MessageItem.ets:347 `.padding({ left: 16, right: 16 })`；ChatView.ets:965 列表 `padding({ left: 16, right: 16, top: 10 })` | 已对齐 |
+| C1 | 用户气泡圆角 | MessageRow.kt:566 `RoundedCornerShape(20.dp)`（= Theme.kt:153 Radius.bubble） | MessageItem.ets:319 `borderRadius(20)` | 已对齐 |
+| C2 | 用户气泡内边距 | :567 `horizontal 15.dp, vertical 10.dp` | MessageItem.ets:317 `left/right 15, top/bottom 10` | 已对齐 |
+| C3 | 气泡右侧最小留白 | :512 `Spacer(Modifier.width(48.dp))` | MessageItem.ets:324 `.padding({ left: 48 })`（用户行右对齐） | 已对齐 |
+| C4 | 消息左右 gutter | :502 `Theme.Spacing.gutter` 16dp | MessageItem.ets:371 `.padding({ left: 16, right: 16 })`；ChatView.ets:965 列表 `padding({ left: 16, right: 16, top: 10 })` | 已对齐 |
 | C5 | 消息间距 | Theme.kt:161 `messageGap = 18.dp`（ChatView.kt:1113 spacedBy） | ChatView.ets:904 `List({ space: 18, ... })` | 已对齐 |
 | C6 | 输入栏圆角 | ComposerBarLayout.kt:44 `cardRadius 22.dp`（pill :43 26dp） | ChatView.ets:715 TextArea `borderRadius(22)` | 已对齐 |
 | C7 | 发送按钮图标 | ComposerView.kt:1849 `Sym("arrow.up.bold", sysFont(15, Bold))` | ChatView.ets:738 `Icon({ name: 'ArrowUpBold', iconSize: 18, ... onAccent })`，42×42 圆（:740-743） | 已对齐 |
@@ -186,7 +186,7 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 | # | 安卓 file:line · 期望值 | 鸿蒙 M2a-5 提交 file:line · 现状 | 判定 |
 |---|---|---|---|
 | B8 | ThreadsView.kt:1444/1597 卡片容器 26dp | Sidebar.ets:444-478 分组为「组头 + 平铺行」，仍无 26dp 卡片容器（未实现） | 不一致 Minor（未实现，保留） |
-| C3 | MessageRow.kt:512 右侧留 48dp | MessageItem.ets:300 `.padding({ left: 48 })`（用户行右对齐） | 已对齐 |
+| C3 | MessageRow.kt:512 右侧留 48dp | MessageItem.ets:324 `.padding({ left: 48 })`（用户行右对齐） | 已对齐 |
 | C5 | Theme.kt:161 messageGap 18dp（ChatView.kt:1113） | ChatView.ets:904 `List({ space: 18, ... })` | 已对齐 |
 | C9 | ComposerView.kt:1561 min 36dp、:1623 最多 6 行 | ChatView.ets:717-718 `.constraintSize({ minHeight: 36, maxHeight: 146 })`、`.maxLines(6)` | 已对齐 |
 | C10 | ComposerView.kt:1573 "Message Alma"（无省略号），17sp | ChatView.ets:709 `placeholder: 'Message Alma'`、:711 `fontSize(17)` | 已对齐（文案 + 字号） |
@@ -260,3 +260,17 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 
 - host-tests：80/80（`visual.test.ts` 7 条源码守卫：无 Unicode 占位、石墨调色板、Radius/Space token、206 符号表、Icon Path 渲染、§3 布局值、§3 回补项）
 - `assembleHap` BUILD SUCCESSFUL（含 SignHap）；versionCode 700（699 是上一轮 QA 包，700 可覆盖安装）
+
+## 11. 工具状态行 icon 对齐（gtask_5f1a15a63c，M2a-5 之后的独立提交）
+
+- 新增 `entry/src/main/ets/common/ToolStatus.ets`：`toolStatusOf(part)` 按 android-native `chat/MessageRow.kt:2830-2865`（ToolStatusLine）与 `:2588-2625`（ToolLine 行尾状态符号）派生 `{icon, label, tone, headerTone, spinner, duration}`：
+  - output-error → `CircleXFill` + "Failed"（danger）
+  - output-available 非 shell → `CircleCheckFill` + "Done"（accent；折叠行符号 headerTone=muted）
+  - output-available shell（output 带 stdout/stderr）：running → `Clock` + "Running"；timedOut → `CircleAlertFill` + "Timed out"；exitCode≠0 → `CircleAlertFill` + "Exit N"；signal → `CircleAlertFill` + "Killed by S"；否则 `CircleCheckFill` + "Done"；时长 345 ms / 1.2 s（durationMs，或 finishedAt−startedAt）
+  - approval-requested → `HandFill` + "Waiting for approval"（warn）
+  - 其他（streaming 等）→ LoadingProgress + "Running"
+- `components/MessageItem.ets` ToolView：折叠行行尾由文字状态改为状态符号（LoadingProgress 或 Icon 16vp，:145-149）；展开详情顶部新增状态行（图标 15vp + 15sp 文案 + 「· 时长」，:173-193）
+- 验证：host-tests 91/91（新增 `host-tests/toolstatus.test.ts` 11 条）；`assembleHap` BUILD SUCCESSFUL（含 SignHap）
+- 偶奇填充本地验证（不进仓库）：`harmony-icons/fill-verification.md` + `harmony-icons/icon-fill-preview.svg`（software-engineer 工作目录）—— 480×480 栅格 even-odd vs non-zero 逐像素比较：30 个 kind=2 填充符号中 29 个完全一致；只有 `SparklesRectangleStack`（未在组件中使用）不一致。P0 10 个 f() 图标全部一致；孔数 CircleCheckFill 1 / CircleXFill 1 / CircleAlertFill 2 / HandFill 3 / CameraFill 1（环孔 + 中心点）/ StarFill、FolderFill、SquareFill、MessagesSquareFill、PlayFill 0
+- versionCode 700→701（可覆盖 700 安装）
+- 行号漂移：MessageItem.ets 因本提交整体 +24（C1 :295→:319、C2 :293→:317、C3 :300→:324、C4 :347→:371，已回写 §3/§8）

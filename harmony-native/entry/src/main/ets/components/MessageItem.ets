@@ -5,6 +5,7 @@
 import { pasteboard } from '@kit.BasicServicesKit';
 import { jsonSummary, shorten } from '../common/Json';
 import { toolSummary } from '../common/Markdown';
+import { toolStatusOf, ToolStatus } from '../common/ToolStatus';
 import {
   ChatMessage, Part, PartKind, Role, partCompletionResult, partIsCompletion, plainText
 } from '../model/Models';
@@ -82,30 +83,26 @@ export struct ToolView {
   @State open: boolean = false;
   @StorageProp('almaThemeTick') themeTick: number = 0;
 
-  private stateLabel(): string {
-    const s = this.part.state;
-    if (s === 'output-available' || s === 'done') {
-      return 'done';
-    }
-    if (s === 'output-error' || s === 'error') {
-      return 'error';
-    }
-    if (s === 'output-denied') {
-      return 'denied';
-    }
-    return 'running';
+  // MessageRow.kt:2830-2865 (ToolStatusLine) + :2588-2625 (ToolLine status symbol).
+  private status(): ToolStatus {
+    return toolStatusOf(this.part);
   }
 
-  private stateColor(): string {
+  private toneColor(tone: string): string {
     const p = paletteFor(isDarkNow());
-    const l = this.stateLabel();
-    if (l === 'error' || l === 'denied') {
+    if (tone === 'danger') {
       return p.danger;
     }
-    if (l === 'done') {
+    if (tone === 'warn') {
+      return p.warn;
+    }
+    if (tone === 'accent') {
+      return p.accent;
+    }
+    if (tone === 'ok') {
       return p.ok;
     }
-    return p.warn;
+    return p.textSecondary;
   }
 
   private summary(): string {
@@ -141,9 +138,14 @@ export struct ToolView {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-        Text(this.stateLabel())
-          .fontSize(11)
-          .fontColor(this.stateColor())
+        if (this.status().spinner) {
+          LoadingProgress()
+            .width(14)
+            .height(14)
+            .color(paletteFor(isDarkNow()).textSecondary)
+        } else {
+          Icon({ name: this.status().icon, iconSize: 16, tint: this.toneColor(this.status().headerTone) })
+        }
         Icon({
           name: this.open ? 'ChevronDown' : 'ChevronRight',
           iconSize: 11,
@@ -168,6 +170,28 @@ export struct ToolView {
 
       if (this.open) {
         Column({ space: 6 }) {
+          // MessageRow.kt:2843-2861: the status row leads the tool detail —
+          // symbol + Done / Failed / Timed out / Exit N / Waiting for approval, then the run time.
+          Row({ space: 6 }) {
+            if (this.status().spinner) {
+              LoadingProgress()
+                .width(14)
+                .height(14)
+                .color(paletteFor(isDarkNow()).textSecondary)
+            } else {
+              Icon({ name: this.status().icon, iconSize: 15, tint: this.toneColor(this.status().tone) })
+            }
+            Text(this.status().label)
+              .fontSize(15)
+              .fontColor(paletteFor(isDarkNow()).textSecondary)
+            if (this.status().duration.length > 0) {
+              Text('· ' + this.status().duration)
+                .fontSize(15)
+                .fontColor(paletteFor(isDarkNow()).textSecondary)
+            }
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Start)
           if (this.part.input !== null) {
             Text('Input')
               .fontSize(11)
