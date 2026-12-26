@@ -167,6 +167,28 @@ export function buildSections(threads: ChatThread[], workspaces: Workspace[], pr
   return sections;
 }
 
+// ------------------------------------------------------- ForEach keys (QA-BUG-004)
+//
+// ArkUI V1's ForEach reuses an item's subtree while its key stays the same.
+// The sidebar is an ordered list, so the keys must carry the order itself: a
+// change of threadSort (Pinned <-> Recent), of the collapse flag, or of which
+// threads sit where must change the keys — otherwise the list keeps its old
+// order until the app is restarted (only a cold start rendered the new sort).
+
+/** Key for a section row: section, collapsed flag, active sort, and the ordered thread ids. */
+export function sectionRenderKey(sec: ThreadSection, collapsed: boolean, sort: ThreadSort): string {
+  const ids: string[] = [];
+  for (let i = 0; i < sec.threads.length; i++) {
+    ids.push(sec.threads[i].id);
+  }
+  return sec.key + ':' + (collapsed ? 'c' : 'o') + ':' + sort + ':' + sec.threads.length.toString() + ':' + ids.join(',');
+}
+
+/** Key for a thread row: its position in the section, its id, and the flags drawn on it. */
+export function threadRenderKey(t: ChatThread, index: number): string {
+  return index.toString() + ':' + t.id + (t.isFavorited ? '*' : '') + (t.isGenerating ? '~' : '');
+}
+
 export interface ProjectChoice {
   id: string | null;
   label: string;

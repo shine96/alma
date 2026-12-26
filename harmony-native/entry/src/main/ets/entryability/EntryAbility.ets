@@ -1,5 +1,5 @@
 import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
-import { window } from '@kit.ArkUI';
+import { KeyboardAvoidMode, window } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppState } from '../state/AppState';
 
@@ -47,6 +47,13 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
+    // QA-BUG-007: shrink the page when the soft keyboard opens (default OFFSET
+    // moves the whole page up, hiding the chat header and message list).
+    try {
+      windowStage.getMainWindowSync().getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'setKeyboardAvoidMode(RESIZE) failed');
+    }
     windowStage.loadContent('pages/Index', (err) => {
       if (err !== null && err !== undefined && err.code !== 0) {
         hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}d', err.code);

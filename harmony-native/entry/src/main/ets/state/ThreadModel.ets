@@ -345,7 +345,12 @@ export class ThreadModel {
       ? opts.replaceMessageId : null;
     const wasGenerating = this.isGenerating;
     const steer = wasGenerating && replacing === null;
-    const optimisticId = replacing === null ? uuid() : null;
+    // QA-BUG-005: the optimistic row must carry the `optimistic-` id prefix
+    // (shared ledger / Android: `optimistic-${...}`). ThreadLedger.merge folds
+    // the server's confirmed user message into the provisional bubble only when
+    // that bubble is isOptimistic(); without the prefix the confirmed message
+    // was appended next to it, so the bubble showed twice.
+    const optimisticId = replacing === null ? 'optimistic-' + uuid() : null;
     const targetThreadId = this.threadId;
     if (optimisticId !== null) {
       const optimistic = optimisticMessage(optimisticId, targetThreadId, text, null);

@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSections, archivedThreads, isListable, projectChoices } from '../entry/src/main/ets/state/ThreadGrouping';
+import { buildSections, archivedThreads, isListable, projectChoices, sortThreads, paletteItems, paletteMove, sectionRenderKey, threadRenderKey } from '../entry/src/main/ets/state/ThreadGrouping';
 import { threadFrom, workspaceFrom } from '../entry/src/main/ets/model/Models';
 
 function thread(id: string, extra: Record<string, Object> = {}) {
@@ -60,4 +60,80 @@ test('archived list holds only archived, non-hidden threads; project choices sta
   const choices = projectChoices([ws1, ws2]);
   assert.deepEqual(choices.map((c) => c.label), ['No project', 'Alma', 'Website']);
   assert.equal(choices[0].id, null);
+});
+
+test('sort: Pinned puts starred chats first then newest; Recent is newest-first only', () => {
+  const fav = thread('fav', { isFavorited: true, updatedAt: '2026-12-26T01:00:00Z' });
+  const fresh = thread('fresh', { updatedAt: '2026-12-26T05:00:00Z' });
+  const mid = thread('mid', { updatedAt: '2026-12-26T03:00:00Z' });
+  assert.deepEqual(sortThreads([fresh, mid, fav], 'pinned').map((t) => t.id), ['fav', 'fresh', 'mid']);
+  assert.deepEqual(sortThreads([fresh, mid, fav], 'recent').map((t) => t.id), ['fresh', 'mid', 'fav']);
+});
+
+test('buildSections honours the sort and searches project names too', () => {
+  const a = thread('a', { workspaceId: 'w1', updatedAt: '2026-12-26T01:00:00Z' });
+  const fav = thread('fav', { workspaceId: 'w1', isFavorited: true, updatedAt: '2026-12-26T00:00:00Z' });
+  const pinned = buildSections([a, fav], [ws1], null, '', 'pinned');
+  assert.deepEqual(pinned[0].threads.map((t) => t.id), ['fav', 'a']);
+  const recent = buildSections([a, fav], [ws1], null, '', 'recent');
+  assert.deepEqual(recent[0].threads.map((t) => t.id), ['a', 'fav']);
+  const byProject = buildSections(threads, [ws1, ws2], null, 'website');
+  assert.deepEqual(byProject.map((s) => s.key), ['project:w2']);
+});
+
+test('child workspaces roll up to their root project', () => {
+  const child = workspaceFrom({ id: 'w1-child', name: 'worktree', path: '/code/alma-wt', threadCount: 1, parentWorkspaceId: 'w1' })!;
+  const t = thread('wt', { workspaceId: 'w1-child', updatedAt: '2026-12-26T01:00:00Z' });
+  const secs = buildSections([t], [ws1, child], null, '');
+  assert.deepEqual(secs.map((s) => s.key), ['project:w1']);
+  assert.deepEqual(secs[0].threads.map((x) => x.id), ['wt']);
+  assert.deepEqual(buildSections([t], [ws1, child], 'w1', '').map((s) => s.key), ['project:w1']);
+  assert.deepEqual(buildSections([t], [ws1, child], '', '').map((s) => s.key), ['loose']);
+  assert.deepEqual(buildSections([t], [ws1, child], '', '')[0].threads, []);
+});
+
+test('palette: New Chat plus up to nine recent chats, or matching chats when typing', () => {
+  const rows = paletteItems(threads, '');
+  assert.equal(rows[0].id, 'new');
+  assert.equal(rows[0].thread, null);
+  assert.equal(rows.length, 1 + 5); // 5 listable threads
+  assert.deepEqual(rows.slice(1).map((r) => r.shortcut), [1, 2, 3, 4, 5]);
+  assert.equal(rows[1].id, 'p1-new'); // newest first
+  const hit = paletteItems(threads, 'p1-');
+  assert.deepEqual(hit.map((r) => r.id), ['p1-new', 'p1-old']);
+  assert.equal(paletteItems(threads, 'zzz').length, 0);
+  const newHit = paletteItems(threads, 'new');
+  assert.equal(newHit[0].id, 'new');
+});
+
+test('paletteMove wraps around and handles an empty list', () => {
+  assert.equal(paletteMove(0, 1, 3), 1);
+  assert.equal(paletteMove(2, 1, 3), 0);
+  assert.equal(paletteMove(0, -1, 3), 2);
+  assert.equal(paletteMove(0, 1, 0), 0);
+});
+
+test('render keys carry the order: toggling Pinned/Recent changes every section key (QA-BUG-004)', () => {
+  const fav = thread('fav', { workspaceId: 'w1', isFavorited: true, updatedAt: '2026-12-26T00:00:00Z' });
+  const newer = thread('newer', { workspaceId: 'w1', updatedAt: '2026-12-26T02:00:00Z' });
+  const pinned = buildSections([fav, newer], [ws1], null, '', 'pinned');
+  const recent = buildSections([fav, newer], [ws1], null, '', 'recent');
+  assert.deepEqual(pinned[0].threads.map((t) => t.id), ['fav', 'newer']);
+  assert.deepEqual(recent[0].threads.map((t) => t.id), ['newer', 'fav']);
+  const kPinned = sectionRenderKey(pinned[0], false, 'pinned');
+  const kRecent = sectionRenderKey(recent[0], false, 'recent');
+  assert.notEqual(kPinned, kRecent); // ForEach rebuilds the section → list reorders at once
+  // Same sort, same order, same collapse → same key (no needless rebuilds).
+  assert.equal(kPinned, sectionRenderKey(pinned[0], false, 'pinned'));
+  assert.notEqual(kPinned, sectionRenderKey(pinned[0], true, 'pinned'));
+});
+
+test('thread row keys include the row position so a reorder moves the rows (QA-BUG-004)', () => {
+  const a = thread('a', { updatedAt: '2026-12-26T02:00:00Z' });
+  const b = thread('b', { updatedAt: '2026-12-26T01:00:00Z' });
+  assert.notEqual(threadRenderKey(a, 0), threadRenderKey(a, 1));
+  assert.notEqual(threadRenderKey(a, 0), threadRenderKey(b, 0));
+  const k = threadRenderKey(a, 0);
+  assert.equal(k, '0:a');
+  assert.equal(threadRenderKey({ ...a, isFavorited: true }, 0), '0:a*');
 });

@@ -3,7 +3,8 @@
 // sidebar + chat side by side on tablets and 2-in-1s (>= 600vp).
 
 import { common } from '@kit.AbilityKit';
-import { mediaquery, promptAction } from '@kit.ArkUI';
+import { KeyboardAvoidMode, mediaquery, promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { ChatView } from '../components/ChatView';
 import { ConnectView } from '../components/ConnectView';
 import { SettingsView } from '../components/SettingsView';
@@ -60,9 +61,16 @@ struct Index {
         // context not available (previewer)
       }
     }
+    // QA-BUG-006: the global mediaquery.matchMediaSync() used to sit inside a
+    // silent try/catch; on the tablet (674vp >= 600vp) it never matched and the
+    // page stayed single-pane (compact) with no trace. Use the page's own
+    // UIContext media query and log a failure instead of swallowing it. The
+    // root Stack's onAreaChange feeds the same updateClass() from the measured
+    // width, so a missed media-query event can no longer pin us to compact.
     try {
-      const lg = mediaquery.matchMediaSync(MQ_LG);
-      const md = mediaquery.matchMediaSync(MQ_MD);
+      const mq = this.getUIContext().getMediaQuery();
+      const lg = mq.matchMediaSync(MQ_LG);
+      const md = mq.matchMediaSync(MQ_MD);
       this.lgListener = lg;
       this.mdListener = md;
       this.updateClass(md.matches, lg.matches);
@@ -73,7 +81,17 @@ struct Index {
         this.updateClass(md.matches, r.matches);
       });
     } catch (err) {
-      // keep compact
+      hilog.warn(0x0000, 'Alma', 'media query (UIContext) failed; width class follows onAreaChange');
+    }
+
+    // QA-BUG-007: the default keyboard avoid mode (OFFSET) lifts the whole
+    // page up, which pushes the chat header and message list off screen while
+    // the soft keyboard is open. RESIZE shrinks the page instead, so the top
+    // bar and messages stay visible and the composer sits right above the IME.
+    try {
+      this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+    } catch (err) {
+      hilog.warn(0x0000, 'Alma', 'setKeyboardAvoidMode(RESIZE) failed');
     }
   }
 
@@ -201,5 +219,13 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor(paletteFor(isDarkNow()).bg)
+    // QA-BUG-006: measured width in vp (Area values are vp) as the second
+    // source for the width class — 600vp = medium (two panes), 840vp = expanded.
+    .onAreaChange((_old: Area, now: Area) => {
+      const w = now.width as number;
+      if (w > 0) {
+        this.updateClass(w >= 600, w >= 840);
+      }
+    })
   }
 }

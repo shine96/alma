@@ -5,7 +5,7 @@
 import { displayTitle, shortTime } from '../common/Util';
 import { ChatThread, Workspace } from '../model/Models';
 import { AppState } from '../state/AppState';
-import { PaletteItem, ProjectChoice, ThreadSection, buildSections, paletteItems, paletteMove, projectChoices } from '../state/ThreadGrouping';
+import { PaletteItem, ProjectChoice, ThreadSection, ThreadSort, buildSections, paletteItems, paletteMove, projectChoices, sectionRenderKey, threadRenderKey } from '../state/ThreadGrouping';
 import { isDarkNow, paletteFor } from '../theme/Theme';
 
 @Component
@@ -50,6 +50,12 @@ export struct Sidebar {
 
   private isCollapsed(key: string): boolean {
     return this.collapsed.includes(key);
+  }
+
+  /** The active sort (Pinned / Recent) — read inside ForEach keys (QA-BUG-004). */
+  private sort(): ThreadSort {
+    this.touch();
+    return AppState.I.threadSort;
   }
 
   private toggleCollapse(key: string): void {
@@ -455,9 +461,9 @@ export struct Sidebar {
                   ListItem() {
                     this.ThreadRow(t)
                   }
-                }, (t: ChatThread) => t.id + (t.isFavorited ? '*' : '') + (t.isGenerating ? '~' : ''))
+                }, (t: ChatThread, index: number) => threadRenderKey(t, index))
               }
-            }, (sec: ThreadSection) => sec.key + ':' + (this.isCollapsed(sec.key) ? 'c' : 'o') + ':' + sec.threads.length)
+            }, (sec: ThreadSection) => sectionRenderKey(sec, this.isCollapsed(sec.key), this.sort()))
           }
           .width('100%')
           .layoutWeight(1)
