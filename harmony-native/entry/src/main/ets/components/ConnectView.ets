@@ -1,6 +1,8 @@
 // The pairing gate shown until a computer is connected: address field,
 // saved computers, and the alma://connect pairing-link path.
 
+import { common } from '@kit.AbilityKit';
+import { scanBarcode, scanCore } from '@kit.ScanKit';
 import { AppState, SavedServer } from '../state/AppState';
 import { isDarkNow, paletteFor } from '../theme/Theme';
 
@@ -49,6 +51,32 @@ export struct ConnectView {
     this.busy = false;
     if (err.length > 0) {
       this.message = err;
+    }
+  }
+
+  /** A1: scan the computer's pairing QR code with the system scanner, then connect from its link. */
+  private async scanQr(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
+    this.message = '';
+    try {
+      const options: scanBarcode.ScanOptions = {
+        scanTypes: [scanCore.ScanType.QR_CODE],
+        enableMultiMode: false,
+        enableAlbum: true
+      };
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const result: scanBarcode.ScanResult = await scanBarcode.startScanForResult(ctx, options);
+      const value = result.originalValue;
+      if (value !== undefined && value.length > 0) {
+        this.address = value;
+        await this.connect();
+      }
+    } catch (err) {
+      // Cancelled, or the scanner is unavailable (e.g. the 2in1 emulator has no camera):
+      // keep the paste field as the fallback.
+      this.message = 'Scan cancelled or no camera here — paste the pairing link instead.';
     }
   }
 
@@ -110,6 +138,18 @@ export struct ConnectView {
               .enabled(!this.busy)
               .onClick(() => {
                 this.connect();
+              })
+            Button('Scan QR code')
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .width('100%')
+              .height(46)
+              .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
+              .fontColor(paletteFor(isDarkNow()).text)
+              .borderRadius(12)
+              .enabled(!this.busy)
+              .onClick(() => {
+                this.scanQr();
               })
           }
           .width('100%')

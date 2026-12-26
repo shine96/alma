@@ -814,6 +814,32 @@ export struct ChatView {
         this.Header()
         Divider().color(paletteFor(isDarkNow()).border)
 
+        // A6: connection state is always visible over the chat — reconnecting or
+        // offline keeps the messages already loaded on screen (never a blank page).
+        if (!this.socketLive()) {
+          Row({ space: 8 }) {
+            LoadingProgress().width(14).height(14).color(paletteFor(isDarkNow()).warn)
+            Text(AppState.I.connState === 'online' ? 'Reconnecting to your computer…' : 'Offline — showing the messages already loaded')
+              .fontSize(12.5)
+              .fontColor(paletteFor(isDarkNow()).warn)
+              .layoutWeight(1)
+            if (AppState.I.connState !== 'online') {
+              Text('Reconnect')
+                .fontSize(12.5)
+                .fontColor(paletteFor(isDarkNow()).accent)
+                .onClick(() => {
+                  const srv = AppState.I.activeServer();
+                  if (srv !== null) {
+                    AppState.I.connect(srv);
+                  }
+                })
+            }
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+          .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
+        }
+
         if (this.model() === null) {
           Column() {
             Text('Pick a chat on the left, or start a new one.')
