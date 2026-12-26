@@ -3,7 +3,7 @@
 // here, and the typed getters below narrow it the way Android's
 // JsonValue.string / .int / .bool / .array / .obj do.
 
-export type JObj = Record<string, Object>;
+export type JObj = Record<string, Object | null>;
 
 export function isObj(v: Object | null | undefined): boolean {
   return v !== null && v !== undefined && typeof v === 'object' && !Array.isArray(v);
@@ -33,7 +33,7 @@ export function objAt(o: JObj | null | undefined, key: string): JObj | null {
   if (o === null || o === undefined) {
     return null;
   }
-  const v: Object | undefined = o[key];
+  const v: Object | null | undefined = o[key];
   return asObj(v);
 }
 
@@ -41,7 +41,7 @@ export function strAt(o: JObj | null | undefined, key: string): string | null {
   if (o === null || o === undefined) {
     return null;
   }
-  const v: Object | undefined = o[key];
+  const v: Object | null | undefined = o[key];
   if (typeof v === 'string') {
     return v as string;
   }
@@ -57,7 +57,7 @@ export function numAt(o: JObj | null | undefined, key: string): number | null {
   if (o === null || o === undefined) {
     return null;
   }
-  const v: Object | undefined = o[key];
+  const v: Object | null | undefined = o[key];
   if (typeof v === 'number') {
     return v as number;
   }
@@ -68,7 +68,7 @@ export function boolAt(o: JObj | null | undefined, key: string): boolean | null 
   if (o === null || o === undefined) {
     return null;
   }
-  const v: Object | undefined = o[key];
+  const v: Object | null | undefined = o[key];
   if (typeof v === 'boolean') {
     return v as boolean;
   }
@@ -84,7 +84,7 @@ export function arrAt(o: JObj | null | undefined, key: string): Object[] {
   if (o === null || o === undefined) {
     return [];
   }
-  const v: Object | undefined = o[key];
+  const v: Object | null | undefined = o[key];
   if (Array.isArray(v)) {
     return v as Object[];
   }
@@ -140,7 +140,7 @@ export function cloneJson(v: Object | null | undefined): Object | null {
   }
   if (Array.isArray(v)) {
     const src = v as Object[];
-    const out: Object[] = [];
+    const out: (Object | null)[] = [];
     for (let i = 0; i < src.length; i++) {
       out.push(cloneJson(src[i]));
     }

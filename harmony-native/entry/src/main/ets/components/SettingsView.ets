@@ -1,0 +1,304 @@
+// Settings: connection (computer info, switch / add / remove), appearance,
+// default model, and about. The provider / agent / MCP settings of the
+// Android app are not ported yet — those live on the computer's own
+// Settings screen; this page covers what the phone itself owns.
+
+import { ModelInfo } from '../model/Models';
+import { AppState, Appearance, SavedServer } from '../state/AppState';
+import { isDarkNow, paletteFor } from '../theme/Theme';
+
+@Component
+export struct SettingsView {
+  onBack: () => void = () => {};
+  compact: boolean = false;
+  @StorageLink('almaRev') rev: number = 0;
+  @StorageProp('almaThemeTick') themeTick: number = 0;
+  @State newAddress: string = '';
+  @State addMessage: string = '';
+
+  private async addComputer(): Promise<void> {
+    const raw = this.newAddress.trim();
+    if (raw.length === 0) {
+      return;
+    }
+    const err = await AppState.I.addServerFromInput(raw);
+    this.addMessage = err;
+    if (err.length === 0) {
+      this.newAddress = '';
+    }
+  }
+
+  @Builder
+  SectionTitle(text: string) {
+    Text(text.toUpperCase())
+      .fontSize(11)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(paletteFor(isDarkNow()).textTertiary)
+      .width('100%')
+      .padding({ left: 4, top: 18, bottom: 6 })
+  }
+
+  @Builder
+  Card() {
+  }
+
+  @Builder
+  AppearanceChip(label: string, value: Appearance) {
+    Text(label)
+      .fontSize(14)
+      .fontColor(AppState.I.appearance === value ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary)
+      .backgroundColor(AppState.I.appearance === value ? paletteFor(isDarkNow()).accentSoft : paletteFor(isDarkNow()).surfaceAlt)
+      .padding({ left: 18, right: 18, top: 9, bottom: 9 })
+      .borderRadius(18)
+      .onClick(() => AppState.I.setAppearance(value))
+  }
+
+  build() {
+    Column() {
+      // Header
+      Row({ space: 8 }) {
+        Text('‹')
+          .fontSize(30)
+          .fontColor(paletteFor(isDarkNow()).text)
+          .padding({ left: 10, right: 6 })
+          .onClick(() => this.onBack())
+        Text('Settings')
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(paletteFor(isDarkNow()).text)
+        Blank()
+      }
+      .width('100%')
+      .padding({ top: 8, bottom: 8 })
+
+      Scroll() {
+        Column() {
+          Column() {
+            // ---- Connection
+            this.SectionTitle('Computer')
+            Column({ space: 8 }) {
+              Row() {
+                Column({ space: 2 }) {
+                  Text(AppState.I.health !== null && AppState.I.health!.name !== null ? AppState.I.health!.name as string : (AppState.I.activeServer() !== null ? (AppState.I.activeServer() as SavedServer).name : 'Computer'))
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(paletteFor(isDarkNow()).text)
+                  Text(AppState.I.activeServer() !== null ? (AppState.I.activeServer() as SavedServer).url : '')
+                    .fontSize(12.5)
+                    .fontColor(paletteFor(isDarkNow()).textTertiary)
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1)
+
+                Text(AppState.I.socketConnected ? '● Live' : (AppState.I.connState === 'online' ? '○ Reconnecting' : '○ Offline'))
+                  .fontSize(12)
+                  .fontColor(AppState.I.socketConnected ? paletteFor(isDarkNow()).ok : paletteFor(isDarkNow()).textTertiary)
+              }
+              .width('100%')
+
+              if (AppState.I.health !== null && AppState.I.health!.version !== null) {
+                Text('Alma on the computer: ' + AppState.I.health!.version)
+                  .fontSize(12.5)
+                  .fontColor(paletteFor(isDarkNow()).textSecondary)
+                  .width('100%')
+              }
+
+              Row({ space: 10 }) {
+                Text('Reconnect')
+                  .fontSize(13.5)
+                  .fontColor(paletteFor(isDarkNow()).accent)
+                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                  .backgroundColor(paletteFor(isDarkNow()).accentSoft)
+                  .borderRadius(10)
+                  .onClick(() => {
+                    const s = AppState.I.activeServer();
+                    if (s !== null) {
+                      AppState.I.connect(s);
+                    }
+                  })
+                Text('Disconnect')
+                  .fontSize(13.5)
+                  .fontColor(paletteFor(isDarkNow()).danger)
+                  .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+                  .backgroundColor(paletteFor(isDarkNow()).dangerSoft)
+                  .borderRadius(10)
+                  .onClick(() => AppState.I.disconnect())
+              }
+              .width('100%')
+            }
+            .width('100%')
+            .padding(14)
+            .backgroundColor(paletteFor(isDarkNow()).surface)
+            .border({ width: 1, color: paletteFor(isDarkNow()).border })
+            .borderRadius(14)
+
+            // ---- Saved computers
+            if (AppState.I.servers.length > 0) {
+              this.SectionTitle('Saved computers')
+              Column({ space: 6 }) {
+                ForEach(AppState.I.servers, (s: SavedServer) => {
+                  Row({ space: 8 }) {
+                    Column({ space: 2 }) {
+                      Text((s.name.length > 0 ? s.name : s.url) + (s.id === AppState.I.activeServerId ? '  · current' : ''))
+                        .fontSize(14.5)
+                        .fontColor(paletteFor(isDarkNow()).text)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      Text(s.url)
+                        .fontSize(12)
+                        .fontColor(paletteFor(isDarkNow()).textTertiary)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    }
+                    .alignItems(HorizontalAlign.Start)
+                    .layoutWeight(1)
+
+                    if (s.id !== AppState.I.activeServerId) {
+                      Text('Switch')
+                        .fontSize(13)
+                        .fontColor(paletteFor(isDarkNow()).accent)
+                        .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                        .onClick(() => AppState.I.switchServer(s.id))
+                    }
+                    Text('Remove')
+                      .fontSize(13)
+                      .fontColor(paletteFor(isDarkNow()).textSecondary)
+                      .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+                      .onClick(() => AppState.I.removeServer(s.id))
+                  }
+                  .width('100%')
+                  .padding({ left: 12, right: 10, top: 10, bottom: 10 })
+                  .backgroundColor(paletteFor(isDarkNow()).surface)
+                  .border({ width: 1, color: paletteFor(isDarkNow()).border })
+                  .borderRadius(12)
+                }, (s: SavedServer) => s.id)
+              }
+              .width('100%')
+            }
+
+            this.SectionTitle('Add a computer')
+            Column({ space: 8 }) {
+              TextInput({ text: this.newAddress, placeholder: 'http://192.168.1.5:23001' })
+                .fontSize(14.5)
+                .height(42)
+                .fontColor(paletteFor(isDarkNow()).text)
+                .placeholderColor(paletteFor(isDarkNow()).textTertiary)
+                .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
+                .borderRadius(10)
+                .onChange((v: string) => {
+                  this.newAddress = v;
+                })
+              Button('Add and connect')
+                .fontSize(14)
+                .width('100%')
+                .height(40)
+                .backgroundColor(paletteFor(isDarkNow()).accent)
+                .fontColor(paletteFor(isDarkNow()).onAccent)
+                .borderRadius(10)
+                .onClick(() => {
+                  this.addComputer();
+                })
+              if (this.addMessage.length > 0) {
+                Text(this.addMessage)
+                  .fontSize(12.5)
+                  .fontColor(paletteFor(isDarkNow()).danger)
+                  .width('100%')
+              }
+            }
+            .width('100%')
+            .padding(14)
+            .backgroundColor(paletteFor(isDarkNow()).surface)
+            .border({ width: 1, color: paletteFor(isDarkNow()).border })
+            .borderRadius(14)
+
+            // ---- Appearance
+            this.SectionTitle('Appearance')
+            Row({ space: 8 }) {
+              this.AppearanceChip('System', 'system')
+              this.AppearanceChip('Light', 'light')
+              this.AppearanceChip('Dark', 'dark')
+            }
+            .width('100%')
+            .padding(14)
+            .backgroundColor(paletteFor(isDarkNow()).surface)
+            .border({ width: 1, color: paletteFor(isDarkNow()).border })
+            .borderRadius(14)
+
+            // ---- Default model
+            this.SectionTitle('Default model for new chats')
+            Column() {
+              if (AppState.I.models.length === 0) {
+                Text('No models are available. Add a provider on your computer first.')
+                  .fontSize(13)
+                  .fontColor(paletteFor(isDarkNow()).textSecondary)
+                  .padding(12)
+              }
+              ForEach(AppState.I.models, (m: ModelInfo) => {
+                Row({ space: 8 }) {
+                  Column({ space: 1 }) {
+                    Text(m.name)
+                      .fontSize(14.5)
+                      .fontColor(paletteFor(isDarkNow()).text)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    Text(m.providerName)
+                      .fontSize(11.5)
+                      .fontColor(paletteFor(isDarkNow()).textTertiary)
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+
+                  if (AppState.I.settings.defaultModel === m.id) {
+                    Text('✓')
+                      .fontSize(16)
+                      .fontColor(paletteFor(isDarkNow()).accent)
+                  }
+                }
+                .width('100%')
+                .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+                .onClick(() => AppState.I.setDefaultModel(m.id))
+              }, (m: ModelInfo) => m.id)
+            }
+            .width('100%')
+            .backgroundColor(paletteFor(isDarkNow()).surface)
+            .border({ width: 1, color: paletteFor(isDarkNow()).border })
+            .borderRadius(14)
+
+            // ---- About
+            this.SectionTitle('About')
+            Column({ space: 4 }) {
+              Text('Alma for HarmonyOS')
+                .fontSize(14.5)
+                .fontColor(paletteFor(isDarkNow()).text)
+              Text('Version 10.43 (698) · HarmonyOS 6.0+ (API 20)')
+                .fontSize(12.5)
+                .fontColor(paletteFor(isDarkNow()).textSecondary)
+              Text('Phone, tablet and 2-in-1 share one ArkTS / ArkUI codebase.')
+                .fontSize(12.5)
+                .fontColor(paletteFor(isDarkNow()).textSecondary)
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Start)
+            .padding(14)
+            .backgroundColor(paletteFor(isDarkNow()).surface)
+            .border({ width: 1, color: paletteFor(isDarkNow()).border })
+            .borderRadius(14)
+
+            Blank().height(30)
+          }
+          .width('100%')
+          .constraintSize({ maxWidth: 640 })
+          .padding({ left: 16, right: 16 })
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Center)
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .scrollBar(BarState.Auto)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(paletteFor(isDarkNow()).bg)
+  }
+}
