@@ -346,7 +346,7 @@ export struct ChatView {
                   .borderRadius(6)
               }
               if (this.selectedModelId() === m.id) {
-                Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
+                Icon({ name: 'Check', iconSize: 15, tint: paletteFor(isDarkNow()).accent })
               }
             }
             .width('100%')
@@ -401,7 +401,7 @@ export struct ChatView {
             .fontColor(paletteFor(isDarkNow()).text)
             .layoutWeight(1)
           if (this.currentEffort() === opt || (this.currentEffort() === null && opt === '')) {
-            Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
+            Icon({ name: 'Check', iconSize: 15, tint: paletteFor(isDarkNow()).accent })
           }
         }
         .width('100%')
@@ -562,7 +562,7 @@ export struct ChatView {
                 .fontColor(paletteFor(isDarkNow()).text)
                 .layoutWeight(1)
               if (this.thread() !== null && (this.thread() as ChatThread).workspaceId === c.id) {
-                Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
+                Icon({ name: 'Check', iconSize: 15, tint: paletteFor(isDarkNow()).accent })
               }
             }
             .width('100%')
@@ -619,7 +619,7 @@ export struct ChatView {
   Header() {
     Row({ space: 8 }) {
       if (this.compact) {
-        Icon({ name: 'ChevronLeft', iconSize: 26, tint: paletteFor(isDarkNow()).text })
+        Icon({ name: 'ChevronLeft', iconSize: 25, tint: paletteFor(isDarkNow()).text })
           .padding({ left: 10, right: 6 })
           .onClick(() => this.onBack())
       }
@@ -644,7 +644,7 @@ export struct ChatView {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: 150 })
-        Icon({ name: 'ChevronDown', iconSize: 10, tint: paletteFor(isDarkNow()).textTertiary })
+        Icon({ name: 'ChevronDown', iconSize: 11, tint: paletteFor(isDarkNow()).textTertiary })
       }
       .padding({ left: 10, right: 10, top: 6, bottom: 6 })
       .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
@@ -653,7 +653,7 @@ export struct ChatView {
         this.sheet = 'model';
       })
 
-      Icon({ name: 'Ellipsis', iconSize: 20, tint: paletteFor(isDarkNow()).textSecondary })
+      Icon({ name: 'Ellipsis', iconSize: 18, tint: paletteFor(isDarkNow()).textSecondary })
         .padding({ left: 8, right: 10 })
         .onClick(() => {
           this.sheet = 'menu';
@@ -747,7 +747,7 @@ export struct ChatView {
 
         if (this.isGenerating()) {
           Stack({ alignContent: Alignment.Center }) {
-            Icon({ name: 'SquareFill', iconSize: 14, tint: paletteFor(isDarkNow()).danger })
+            Icon({ name: 'SquareFill', iconSize: 15, tint: paletteFor(isDarkNow()).danger })
           }
           .width(42)
           .height(42)
@@ -759,7 +759,7 @@ export struct ChatView {
         }
 
         Stack({ alignContent: Alignment.Center }) {
-          Icon({ name: 'ArrowUpBold', iconSize: 18, tint: paletteFor(isDarkNow()).onAccent })
+          Icon({ name: 'ArrowUpBold', iconSize: 15, tint: paletteFor(isDarkNow()).onAccent })
         }
         .width(42)
         .height(42)

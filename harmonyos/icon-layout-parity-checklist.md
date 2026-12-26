@@ -88,7 +88,7 @@
 | B4 | gutter | Theme.kt:160 16dp | Sidebar.ets:368 头部 `padding({ left: 16, ... })`；行 gutter 见 B3 | 已对齐 |
 | B5 | 双栏选中行 | :1604、:1847 `padding(horizontal=10dp)` + `RoundedCornerShape(12.dp)` + `Sys.fill` | Sidebar.ets:166-168 `margin left/right 10` + `borderRadius(12)` + `selected` 底 | 已对齐 |
 | B6 | 排序控件图标 | ChatSort.kt:16-19 `Pinned(star) / Recent(clock) / Manual(line.3.horizontal)`，走 `Sym` 矢量 | Sidebar.ets:346-351 `Icon` `Star` / `Clock`（:347） | 已对齐（Manual 不在本端二态切换内） |
-| B7 | 星标行图标 | ThreadsView.kt:1989 `Sym("StarFill")` | Sidebar.ets:150 `Icon({ name: 'StarFill', iconSize: 11, ... star })` | 已对齐 |
+| B7 | 星标行图标 | ThreadsView.kt:1989 `Sym("StarFill")` → caption2 11 → 字形 14.85dp | Sidebar.ets:150 `Icon({ name: 'StarFill', iconSize: 11, ... star })`（14.85vp） | 已对齐 |
 | B8 | 卡片圆角 | :1444、:1597 `RoundedCornerShape(26.dp)`（in-card 分组卡） | Sidebar.ets:452-486 分组为「组头 + 平铺行」，无 in-card 卡片容器（未用 `surfaceCard`） | **未实现**（差异，Minor；26dp 已记入 Radius.card 备用） |
 
 ### 3.C 聊天页（MessageRow.kt / ComposerBarLayout.kt / ComposerView.kt ↔ MessageItem.ets / ChatView.ets）
@@ -101,8 +101,8 @@
 | C4 | 消息左右 gutter | :502 `Theme.Spacing.gutter` 16dp | MessageItem.ets:371 `.padding({ left: 16, right: 16 })`；ChatView.ets:989 列表 `padding({ left: 16, right: 16, top: 10 })` | 已对齐 |
 | C5 | 消息间距 | Theme.kt:161 `messageGap = 18.dp`（ChatView.kt:1113 spacedBy） | ChatView.ets:928 `List({ space: 18, ... })` | 已对齐 |
 | C6 | 输入栏圆角 | ComposerBarLayout.kt:44 `cardRadius 22.dp`（pill :43 26dp） | ChatView.ets:715 TextArea `borderRadius(22)` | 已对齐 |
-| C7 | 发送按钮图标 | ComposerView.kt:1849 `Sym("arrow.up.bold", sysFont(15, Bold))` | ChatView.ets:762 `Icon({ name: 'ArrowUpBold', iconSize: 18, ... onAccent })`，42×42 圆（:764-767） | 已对齐 |
-| C8 | 停止按钮图标 | :1849 `Sym("stop.fill")` → SquareFill | ChatView.ets:750 `Icon({ name: 'SquareFill', iconSize: 14, ... danger })` | 已对齐 |
+| C7 | 发送按钮图标 | ComposerView.kt:1849 `Sym("arrow.up.bold", sysFont(15, Bold))` → 字形 15×1.35=20.25dp | ChatView.ets:762 `Icon({ name: 'ArrowUpBold', iconSize: 15, ... onAccent })`（Icon 内套用 Sym 1.35 画布 → 20.25vp），42×42 圆（:764-767） | 已对齐 |
+| C8 | 停止按钮图标 | :1849 `Sym("stop.fill")` → SquareFill，size 15 → 字形 20.25dp | ChatView.ets:750 `Icon({ name: 'SquareFill', iconSize: 15, ... danger })`（20.25vp） | 已对齐 |
 | C9 | 输入框最小/最大高 | ComposerView.kt:1561 `heightIn(min = 36.dp)`（+ padding top/bottom 7）；:1623 `TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6)` | ChatView.ets:717 `.constraintSize({ minHeight: 36, maxHeight: 146 })`、:718 `.maxLines(6)` | 已对齐（maxHeight 146 按 6 行上限取值） |
 | C10 | 输入框占位文案 | ComposerView.kt:1573 `"Message Alma"`（IosFont.message 17sp，:1574） | ChatView.ets:709 `placeholder: 'Message Alma'` + :711 `fontSize(17)` | 已对齐 |
 | C11 | 顶栏标题字号 | TitleCapsule.kt:83 `IosFont.subheadline.semibold` = 15sp / SemiBold（Type.kt:132） | ChatView.ets:627-629 `fontSize(15)` + `fontWeight(600)` | 已对齐 |
@@ -284,3 +284,10 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 - versionCode 701→702
 - 验证：host-tests 91/91；`assembleHap` BUILD SUCCESSFUL（含 SignHap）
 - 行号漂移（本提交）：ChatView.ets 自 :722 起 +24（C4 :989、C5 :928、C7 :762、C8 :750）；Sidebar.ets 自 :20 起 +8（B3 :160-165、B4 :368、B5 :166-168、B6 :347、B7 :150、B8 :452-486），已回写 §3/§8
+
+## §13 图标尺寸语义（2026-12-26 14:2x 修复「按钮图标太小」）
+
+- **根因**：安卓 `design/Sym.kt:285-296` 的 `Sym(name, size)` 把字形画在 `size * SYM_CANVAS`（1.35；圆形类 1.15；`chevron.up/down` 2.15），外框 `size * SYM_BOX`（1.25）。鸿蒙 `Icon.ets` 之前直接按 `iconSize` 原样绘制，所以每处按钮图标都比安卓小约 26%–35%。
+- **修复**：`components/Icon.ets` 套用同一套度量（`SYM_BOX 1.25` / `SYM_CANVAS 1.35` / `SYM_CANVAS_CIRCLE 1.15` / `SYM_CANVAS_VCHEVRON 2.15`）；`iconSize` 的含义改为安卓 `Sym(name, size)` 的 `size`，各调用点传安卓原值。
+- **对齐的调用点**：发送 `ArrowUpBold` 18→15、停止 `SquareFill` 14→15、顶栏 `Ellipsis` 20→18、返回 `ChevronLeft` 26→25、模型胶囊 `ChevronDown` 10→11、对勾 `Check` 16→15；侧栏 `Settings` 18→21（`toolbarSymbolSize("gearshape")` 20.9）、`SquarePen` 16→19（toolbar 默认 19）、排序 `Star/Clock` 15→16（菜单图标 16dp）、分组折叠 `ChevronRight/Down` 10→12（caption.semibold 12sp）、`Trash` 14→17（`Sym("trash")` 默认 17）；连接页 `ScanQrCode` 20→17（body 17sp）、`X` 14→13（PairingView.kt:84 13dp）。
+- **守卫**：`host-tests/visual.test.ts` 新增 1 条（Sym 四个常数 + 调用点取值），host-tests 92/92。

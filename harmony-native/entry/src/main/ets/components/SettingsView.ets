@@ -73,7 +73,7 @@ export struct SettingsView {
     Column() {
       // Header
       Row({ space: 8 }) {
-        Icon({ name: 'ChevronLeft', iconSize: 26, tint: paletteFor(isDarkNow()).text })
+        Icon({ name: 'ChevronLeft', iconSize: 25, tint: paletteFor(isDarkNow()).text })
           .padding({ left: 10, right: 6 })
           .onClick(() => this.onBack())
         Text('Settings')

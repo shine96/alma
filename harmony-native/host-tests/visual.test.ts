@@ -111,3 +111,21 @@ test('layout follow-ups from checklist v1 (A7, C4/C9/C10/C11)', () => {
   // C11: top bar title 15sp semibold (TitleCapsule.kt:79, Type.kt:131)
   assert.ok(chat.includes('Text(this.titleText())\n          .fontSize(15)\n          .fontWeight(600)'), 'header title must be 15sp semibold');
 });
+
+test('Icon keeps Android Sym size semantics (design/Sym.kt:237-296)', () => {
+  // Sym(name, size) draws the glyph at size * canvas inside a size * 1.25 box:
+  // without these multipliers every button icon renders ~26-35% smaller than Android.
+  assert.ok(icons.includes('const SYM_BOX: number = 1.25'), 'SYM_BOX must be 1.25');
+  assert.ok(icons.includes('const SYM_CANVAS: number = 1.35'), 'SYM_CANVAS must be 1.35');
+  assert.ok(icons.includes('const SYM_CANVAS_CIRCLE: number = 1.15'), 'circle canvas must be 1.15');
+  assert.ok(icons.includes('const SYM_CANVAS_VCHEVRON: number = 2.15'), 'v-chevron canvas must be 2.15');
+  assert.ok(icons.includes('this.glyphSize() / SYM_VIEWPORT'), 'glyph scale must use glyphSize()');
+  assert.ok(icons.includes('.width(this.boxSize())') && icons.includes('.height(this.boxSize())'), 'box must be iconSize * SYM_BOX');
+  // Call sites hand Icon the Android `size` argument, never the raw glyph size.
+  const chat = readFileSync(join(ets, 'components', 'ChatView.ets'), 'utf-8');
+  assert.ok(chat.includes("Icon({ name: 'ArrowUpBold', iconSize: 15,"), 'send icon must carry Android size 15 (ComposerView.kt:1849)');
+  assert.ok(chat.includes("Icon({ name: 'SquareFill', iconSize: 15,"), 'stop icon must carry Android size 15 (ComposerView.kt:1849)');
+  const sidebar = readFileSync(join(ets, 'components', 'Sidebar.ets'), 'utf-8');
+  assert.ok(sidebar.includes("Icon({ name: 'Settings', iconSize: 21,"), 'settings icon must carry toolbarSymbolSize(gearshape) 20.9');
+  assert.ok(sidebar.includes("Icon({ name: 'SquarePen', iconSize: 19,"), 'new chat icon must carry toolbarSymbolSize default 19');
+});

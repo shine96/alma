@@ -252,7 +252,7 @@ export struct ConnectView {
             // with the qrcode.viewfinder symbol, then the text entry below it.
             Button() {
               Row({ space: 8 }) {
-                Icon({ name: 'ScanQrCode', iconSize: 20, tint: paletteFor(isDarkNow()).onAccent })
+                Icon({ name: 'ScanQrCode', iconSize: 17, tint: paletteFor(isDarkNow()).onAccent })
                 Text('Scan QR code')
                   .fontSize(17)
                   .fontWeight(FontWeight.Medium)
@@ -337,7 +337,7 @@ export struct ConnectView {
                     .onClick(() => {
                       AppState.I.connect(s);
                     })
-                  Icon({ name: 'X', iconSize: 14, tint: paletteFor(isDarkNow()).textTertiary })
+                  Icon({ name: 'X', iconSize: 13, tint: paletteFor(isDarkNow()).textTertiary })
                     .padding({ left: 8, right: 4, top: 6, bottom: 6 })
                     .onClick(() => {
                       AppState.I.removeServer(s.id);

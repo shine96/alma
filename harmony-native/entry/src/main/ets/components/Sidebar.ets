@@ -345,7 +345,7 @@ export struct Sidebar {
           Blank()
           Icon({
             name: this.state().threadSort === 'pinned' ? 'Star' : 'Clock',
-            iconSize: 15,
+            iconSize: 16,
             tint: this.state().threadSort === 'pinned' ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary
           })
             .padding(6)
@@ -360,7 +360,7 @@ export struct Sidebar {
             .onClick(() => {
               AppState.I.refreshAll();
             })
-          Icon({ name: 'Settings', iconSize: 18, tint: paletteFor(isDarkNow()).textSecondary })
+          Icon({ name: 'Settings', iconSize: 21, tint: paletteFor(isDarkNow()).textSecondary })
             .padding(8)
             .onClick(() => this.onOpenSettings())
         }
@@ -397,7 +397,7 @@ export struct Sidebar {
 
         // New chat
         Row({ space: 8 }) {
-          Icon({ name: 'SquarePen', iconSize: 16, tint: paletteFor(isDarkNow()).onAccent })
+          Icon({ name: 'SquarePen', iconSize: 19, tint: paletteFor(isDarkNow()).onAccent })
           Text('New chat')
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
@@ -455,7 +455,7 @@ export struct Sidebar {
                 Row({ space: 6 }) {
                   Icon({
                     name: this.isCollapsed(sec.key) ? 'ChevronRight' : 'ChevronDown',
-                    iconSize: 10,
+                    iconSize: 12,
                     tint: paletteFor(isDarkNow()).textTertiary
                   })
                   Text(sec.title.toUpperCase())
@@ -490,7 +490,7 @@ export struct Sidebar {
         // Footer
         Divider().color(paletteFor(isDarkNow()).border)
         Row({ space: 8 }) {
-          Icon({ name: 'Trash', iconSize: 14, tint: paletteFor(isDarkNow()).textSecondary })
+          Icon({ name: 'Trash', iconSize: 17, tint: paletteFor(isDarkNow()).textSecondary })
           Text('Recently deleted')
             .fontSize(13)
             .fontColor(paletteFor(isDarkNow()).textSecondary)

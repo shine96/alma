@@ -6,6 +6,10 @@
 //     SymbolGlyph (HarmonyOS symbols) looks different.
 //   - The 24-unit viewport is kept and the whole glyph is scaled by transform, so
 //     stroke widths scale with the icon exactly like Android's dp sizing does.
+//   - Size semantics match Android's Sym(name, size): the glyph is drawn at
+//     size * SYM_CANVAS (1.35, circle glyphs 1.15, chevron.up/down 2.15) inside a
+//     box of size * SYM_BOX (1.25) — see design/Sym.kt:237-296. Passing the same
+//     `size` value as the Android call site therefore gives the same pixels.
 //
 // Usage:
 //   Icon({ name: 'Settings', iconSize: 20, tint: Palette.ink })
@@ -16,15 +20,48 @@
 
 import { SYM_ICONS, SYM_VIEWPORT, SymLayer } from '../theme/SymIcons';
 
+/** design/Sym.kt:237-260 — the box the symbol reserves. */
+const SYM_BOX: number = 1.25;
+/** design/Sym.kt:246-260 — glyph canvas: normal, circle glyphs, V chevrons. */
+const SYM_CANVAS: number = 1.35;
+const SYM_CANVAS_CIRCLE: number = 1.15;
+const SYM_CANVAS_VCHEVRON: number = 2.15;
+
 @Component
 export struct Icon {
   @Prop name: string = '';
-  /** Rendered edge length in vp (Android: 24dp glyphs are usually drawn at 16-22dp). */
+  /** Android `Sym(name, size)` size in vp: the glyph is drawn at size * SYM_CANVAS. */
   @Prop iconSize: number = 18;
   /** Stroke and fill colour. */
   @Prop tint: string = '#000000';
   /** 0 = use each layer's own stroke width (Android default). */
   @Prop strokeWidth: number = 0;
+
+  /** design/Sym.kt:280 — circle glyphs get a tighter canvas. */
+  private isCircleGlyph(): boolean {
+    return this.name === 'Circle' || this.name === 'Target' || this.name.startsWith('Circle');
+  }
+
+  /** design/Sym.kt:290 — the canvas multiplier for this glyph. */
+  private canvas(): number {
+    if (this.isCircleGlyph()) {
+      return SYM_CANVAS_CIRCLE;
+    }
+    if (this.name === 'ChevronDown' || this.name === 'ChevronUp') {
+      return SYM_CANVAS_VCHEVRON;
+    }
+    return SYM_CANVAS;
+  }
+
+  /** Outer box edge: Android's Box(Modifier.size(size * SYM_BOX)). */
+  private boxSize(): number {
+    return this.iconSize * SYM_BOX;
+  }
+
+  /** Glyph edge: Android's requiredSize(size * canvas). */
+  private glyphSize(): number {
+    return this.iconSize * this.canvas();
+  }
 
   private layers(): SymLayer[] {
     const found: SymLayer[] | undefined = SYM_ICONS.get(this.name);
@@ -79,14 +116,14 @@ export struct Icon {
       .width(SYM_VIEWPORT)
       .height(SYM_VIEWPORT)
       .scale({
-        x: this.iconSize / SYM_VIEWPORT,
-        y: this.iconSize / SYM_VIEWPORT,
+        x: this.glyphSize() / SYM_VIEWPORT,
+        y: this.glyphSize() / SYM_VIEWPORT,
         centerX: '50%',
         centerY: '50%'
       })
     }
-    .width(this.iconSize)
-    .height(this.iconSize)
+    .width(this.boxSize())
+    .height(this.boxSize())
     .alignContent(Alignment.Center)
   }
 }
