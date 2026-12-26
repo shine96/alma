@@ -1,0 +1,9 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "Alma HarmonyOS entry HAP",
+  "main": "",
+  "author": "Alma",
+  "license": "MIT",
+  "dependencies": {}
+}

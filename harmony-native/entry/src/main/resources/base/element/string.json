@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "Alma"
+    },
+    {
+      "name": "module_desc",
+      "value": "Alma native HarmonyOS client"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Alma"
+    }
+  ]
+}
