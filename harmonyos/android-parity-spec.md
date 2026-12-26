@@ -203,21 +203,28 @@
 |---|---|---|---|
 | bundleName | `com.jiyu.alma`（Owner 拍板，取代暂定 `now.alma.harmony`，不复用 `me.yetone.alma`） | 2026-12-26 10:20 | ✅ 已落地：`AppScope/app.json5` 已改；`hvigorw assembleHap` BUILD SUCCESSFUL；解包 `module.json` 的 `bundleName` = `com.jiyu.alma`；全仓搜 `me.yetone.alma`/`now.alma.harmony` 无残留（`/build/` 除外）；提交 `c6f4a8473` 已推 `origin/feat/harmony-native` |
 | 仓库地址 | `https://github.com/shine96/alma` | 2026-12-26 10:13 | ✅ origin 已改，`feat/harmony-native` 可推 |
-| 2in1 方案 | 方案 A：补装 DevEco 2in1 模拟器镜像；装不上再要真机 | 2026-12-26 10:18 | ⏳ 待 @ops-engineer |
-| 签名 | 真机只能装签名 HAP；需 Owner 在 DevEco 登录华为开发者账号做一次自动签名 | 2026-12-26 10:18 | ⏳ 待 @ops-engineer，按 `com.jiyu.alma` 走 |
+| 2in1 方案 | 方案 A：补装 DevEco 2in1 模拟器镜像；装不上再要真机 | 2026-12-26 10:18 | ✅ 镜像 HarmonyOS 6.0.0(20) 已下载，实例 AlmaPC 已创建并启动（hdc 127.0.0.1:5555，实测 devicetype=2in1 / apiversion=20），@ops-engineer 2026-12-26 10:29 报 |
+| 签名 | 真机只能装签名 HAP；需 Owner 在 DevEco 登录华为开发者账号做一次自动签名 | 2026-12-26 10:18 | ⏳ `signingConfigs` 为空，等 Owner 在 DevEco 界面点一次自动签名。**模拟器（2in1）不需签名**，unsigned HAP 已装并启动成功（@ops-engineer 2026-12-26 10:29 报） |
 | 新增角色 | @ops-engineer（安装/签名/镜像/环境）、@test-engineer（按本清单执行验证并出报告） | 2026-12-26 10:19 | @ops-engineer 已进群；@test-engineer 待 Owner 批准提案 `bprop_ae3953525e` |
+
+### 验收结果（测试工程师交付）
+| 项 | 结果 | 备注 |
+|---|---|---|
+| QA-M1-SMOKE-001 静态半段（被测 `d1d4611d6`） | ✅ P-1 通过（构建成功，unsigned HAP 1,022,062B，bundleName=`com.jiyu.alma`）；✅ P-8 通过；P-2 / P-3 静态合规；缺陷单 0 | 2026-12-26 10:28 @bot-0a4827 报 |
+| QA-M1-SMOKE-001 运行半段 | ⛔ blocked（部分解除） | ② 可装 App 的设备已具备：2in1 模拟器 AlmaPC 可装 unsigned HAP（已装、EntryAbility 启动成功，@ops-engineer 2026-12-26 10:29 报）。仍待：① 平板真机用 `com.jiyu.alma` 签名 HAP；③ 测试用本机服务地址 + token + 配对链接（R-4） |
 
 ### 设备台账（用于 P-3 / P-4 / P-9）
 | 形态 | 设备 | 系统 / API | 状态 |
 |---|---|---|---|
 | 手机 | DevEco 模拟器 Customize_01 | HarmonyOS 6.1.0 / API 23 | ✅ 已部署 |
 | 平板 | HUAWEI MatePad Mini 悦读版 MLR-AL00（真机，arm64-v8a） | HarmonyOS 7.0.0.130 / API 26 | ✅ 已连（hdc 可见）；装包需签名 HAP |
-| 2in1 | 暂无 | — | ⏳ 方案 A 补镜像中 |
+| 2in1 | DevEco 模拟器 AlmaPC（HarmonyOS 6.0.0(20) 镜像） | HarmonyOS 6.0.0 / API 20 | ✅ 已启动（hdc 127.0.0.1:5555）；unsigned HAP 已装并启动成功（模拟器不校验签名） |
 
 ### 残留风险（不隐瞒，验收时如实标注）
-- **R-1 最低版本未实跑**：三台设备最低为 API 23，没有一台是 API 20。P-2 的「最低 6.0 兼容」目前只是配置合规（`compatibleSdkVersion=6.0.0(20)`）＋API≥20 设备可装，**未在 API 20 真机/镜像上实测**。M3 验收报告中此条标「配置合规，实机未验证」，不写成已通过。
-- **R-2 2in1 无设备**：M3 验收第 1 条（三形态）缺 2in1 一块，方案 A 结果未出前一直挂在核对里。
-- **R-3 签名依赖账号**：未完成自动签名前，所有真机/模拟器装包验证都做不了。
+- **R-1 最低版本实跑范围有限**（2026-12-26 10:29 更新）：2in1 模拟器 AlmaPC 为 **API 20**，可覆盖 2in1 形态的最低版本实测；但 **phone（API 23）/ tablet（API 26）两台设备仍高于 API 20**，这两个形态在最低版本上的兼容仍未实测。M3 验收报告须按形态分别写：2in1 = API 20 实跑，phone/tablet = 配置合规、高于最低版本实跑。
+- **R-2 2in1 无设备 → 已关闭**：方案 A 落地，2in1 由模拟器 AlmaPC（API 20）覆盖；三形态设备齐（phone 模拟器 / tablet 真机 / 2in1 模拟器）。仍待装包验证，见 R-3。
+- **R-3 签名依赖账号（范围已缩小）**：2in1 模拟器不校验签名，已装 unsigned HAP 并启动成功，**模拟器装包验证不受阻**；受阻的只剩平板真机（必须签名 HAP）。当前卡点（@ops-engineer 2026-12-26 10:29）：`build-profile.json5` 的 `signingConfigs` 为空，需 Owner 在 DevEco 界面点一次自动签名。注意：模拟器上的验收结论须注明「unsigned 包 / 2in1 模拟器」，不等于平板真机通过。
+- **R-4 测试用服务地址/配对链接未交付**：M1 运行半段（P-7、P-9、C1–C3）还需要测试用本机 Alma 服务地址 + token + 配对链接（格式见 §A2：`u=&k=&e2e=1`），属运行时数据，不在仓库里；由 @ops-engineer 随签名包一并交付给 @bot-0a4827。
 
 ### 平板断点逐项判定（P-4 平板部分，M2a 每个 P0 页面交付即走查）
 - **B1/B5 线程列表**：宽度 ≥ 600vp 时显示「列表 + 聊天」双栏；横竖屏切换后选中会话与滚动位置不丢。
