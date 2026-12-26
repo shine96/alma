@@ -98,6 +98,14 @@ func check(r *http.Request, allowed []string) (ok bool, cors string) {
 		if sameHost(oh, host) && op == port {
 			continue
 		}
+		// An app that opens a socket sets an Origin of its own: the scheme
+		// and the address it dialled, with no port (HarmonyOS sends
+		// http://127.0.0.1 to a server on 23001). A browser always names the
+		// port a page is served from when it is not the scheme's own, so a
+		// portless Origin is never a web page's, and none gets a CORS header.
+		if sameHost(oh, host) && op == "" {
+			continue
+		}
 		if !listed(allowed, scheme, oh, op) {
 			return false, ""
 		}

@@ -85,6 +85,12 @@ export function checkOrigin(
         if (!from) return { ok: false }; // null, file://, an app's own scheme
         const same = from.host === at.host || (isLoopback(from.host) && isLoopback(at.host));
         if (same && from.port === at.port) continue;
+        // An app that opens a socket sets an Origin of its own: the scheme and the
+        // address it dialled, with no port (HarmonyOS sends http://127.0.0.1 to a
+        // server on 23001). A browser always names the port a page is served from
+        // when it is not the scheme's own, so a portless Origin is never a web
+        // page's, and none gets a CORS header.
+        if (same && from.port === '') continue;
         if (!listed(allowed, from)) return { ok: false };
         cors = origin;
     }
