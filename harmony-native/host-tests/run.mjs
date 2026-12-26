@@ -34,6 +34,7 @@ await build({
     '@kit.ArkData': join(stubs, 'kit-arkdata.ts'),
     '@kit.ArkUI': join(stubs, 'kit-arkui.ts'),
     '@kit.PerformanceAnalysisKit': join(stubs, 'kit-perf.ts'),
+    '@kit.CryptoArchitectureKit': join(stubs, 'kit-crypto.ts'),
   },
   logLevel: 'warning',
 });

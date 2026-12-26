@@ -245,7 +245,7 @@
 
 > 用途：工程师按本节实现，测试工程师按本节判定。
 > 安卓基准：本仓库 `android-native/` @ `f5f83328a`（`git diff f5f83328a..HEAD -- android-native` 为空，行号稳定）。
-> 鸿蒙行号取自 `24f45df61`（703 HEAD）；**704 提交后行号会漂，回写清单时同步更新本节并改注新 SHA**。
+> 鸿蒙行号取自 `228e12183`（704 HEAD，2026-12-26 16:17 PM 回写）；703→704 后行号已逐条重算（`git show 228e12183:<path>`）。
 > 判定规则：每条按「通过判据」记 **通过 / 失败 / 未覆盖**；环境不具备时记「未覆盖」，**不得记通过**。A3 整体在 relay 端点不具备时记 **blocked（环境待 @ops-engineer 提供）**，不计入通过。
 > **形态范围（Owner 2026-12-26 14:53 定稿，覆盖本文件此前全部形态口径）**：本轮**只判平板单形态**（MLR-AL00，674vp 双栏）。**手机形态先不测** → 手机相关判定项（P-4 手机 360vp 单栏、P-5 相机权限被拒降级）一律记 **「本轮不判」**（不是实现缺失、也不算未通过）；**2in1 / 电脑端先不做** → 2in1 判定项记「本轮不判（后续 backlog）」。`<600vp` 单栏断点代码保留，但不作为本轮判定项；P-1~P-3、P-6~P-9 与 §六 各条均按平板判定。
 
@@ -256,6 +256,7 @@
 | 环节 | 安卓 | 说明 |
 |---|---|---|
 | 链接解析 | `pairing/PairingLink.kt:19`、`:39-41` | `PairingLink(target, e2e, code)`；`e2e=1` 且 `k=` 非空才算加密配对 |
+| 密钥交换 | `relay/RelayCrypto.kt:6`（头注释 `ECDH P-256, uncompressed 65-byte points on the wire`）、`:88`/`:93`（`ECGenParameterSpec("secp256r1")`）、`:135`（`KeyAgreement "ECDH"`）；`shared/lib/relayE2E/crypto.ts:30`（`CURVE = 'P-256'`）、`:104` | **P-256 ECDH + 未压缩 65 字节点**（2026-12-26 15:59 工程师+QA 源码复核；全仓库无 X25519 变体，此前口径中的「X25519 密钥交换」为误记，已更正） |
 | 路由 token | `pairing/PairingLink.kt:70-71` → `relay/RelayCrypto.kt:60` | `sha256(code)` 派生中继路由 |
 | 选后端 | `app/AppModel.kt:621` | `e2e` → `RelayBackend(target, code)`，否则 `DirectBackend` |
 | 中继后端 | `networking/Backend.kt:321-322` | `RelayBackend.tunnel = RelayTunnel(origin, code)` |
@@ -263,7 +264,7 @@
 | 加密帧 | `relay/RelayCrypto.kt:31`、`:208`（`seal`）、`:223`（`open`）、`:241`（`openInOrder`） | AES-GCM + 重放窗口、帧号严格递增 |
 | 断线重拨 | `networking/ThreadSocket.kt:80-84`；`app/AppModel.kt:924` | backoff 内可立即重拨；点提示条即 retry |
 
-**鸿蒙现状（`24f45df61`）**：`state/AppState.ets:292-296` 对 e2e 链接仍返回「relay tunnel is not available on HarmonyOS yet」→ **A3 未实现，属 704 新增范围**；连接入口 `components/ConnectView.ets:225`（地址框）、`:66`（`connect()`）。
+**鸿蒙现状（`228e12183`，704）**：`state/AppState.ets:345-349`（`:348` 为文案）对 e2e 链接仍返回「relay tunnel is not available on HarmonyOS yet」→ **704 不含 A3，A3 未实现**（704 走查 A3-1~A3-5 记 blocked；A3 按 705 起小步提交，只有 RelayBackend 接入 AppState 那一版才判）；连接入口 `components/ConnectView.ets:256`（地址框）、`:99`（`connect()`）。
 
 **走查前置（@ops-engineer 提供，缺一即记 blocked）**：一个平板可达的 relay 端点（公网 relay 或本地 `relay-server/` 实例）+ 与 23011 后端对应的桌面端 Remote Access e2e 配对二维码/链接（`u=<relay origin>&k=<code>&e2e=1`）。
 
@@ -288,7 +289,7 @@
 | 无效配对链接 | `pairing/PairingView.kt:34`、`:103` | 文案「That isn't an Alma pairing link.」+ `Couldn't pair` 弹窗 |
 | 手动重试 | `app/AppModel.kt:924` | `retryConnection()`：取消悬挂拨号、唤醒所有 socket |
 
-**鸿蒙现状（`24f45df61`）**：`components/ChatView.ets:850-861`（会话顶部 Offline/Reconnecting 条 + Reconnect）；`components/SettingsView.ets:107`、`:121`（Live/Reconnecting/Offline + Reconnect）；`components/Sidebar.ets:498`；`components/ConnectView.ets:66-80`（`connect()`）、`:182-195`（`statusLine()`）、`:282-299`（错误/状态文案）；`state/AppState.ets:282-300`（输入校验与链接解析文案）、`:302-335`（地址非法 / 不可达 / 非 Alma 三种错误）；`state/ThreadSocket.ets:1-4`（自动重连 1s→8s backoff）。
+**鸿蒙现状（`228e12183`，704）**：`components/ChatView.ets:855-868`（会话顶部 Offline/Reconnecting 条 + Reconnect `:862`）；`components/SettingsView.ets:107`（Live/Reconnecting/Offline）、`:137`（Reconnect）、`:149`（Disconnect）；`components/Sidebar.ets:498`；`components/ConnectView.ets:99-115`（`connect()`）、`:217-227`（`statusLine()`）、`:320-327`（错误/状态文案）；`state/AppState.ets:334-353`（输入校验与链接解析文案）、`:358` / `:381` / `:387`（地址非法 / 不可达 / 非 Alma 三种错误）、`:43` + `:51-52`（`CONNECT_PROBE_TIMEOUT_MS = 5000` 与 `probeHealthWithTimeout`，A6-4 上限）、`:374-378`（添加时探测带上限）、`:512-513`（连接探测带上限）；`service/ThreadSocket.ets:1-4`（自动重连 1s→8s backoff，实现 `:220-223`）。
 
 | # | 级别 | Given | When | Then（通过判据） |
 |---|---|---|---|---|
@@ -310,11 +311,12 @@
 | 连接路线 | `settings/SettingsView.kt:695-712`（`RoutePreferenceRow`） | Automatic / Skip Tailscale / Relay only / Tailscale only |
 | 添加设备 | `settings/SettingsView.kt:262-263`（`Add a Device`） | 打开配对页 |
 
-**鸿蒙现状（`24f45df61`）**：`components/ConnectView.ets:221-241`（`Computer address` 标题 + `TextInput` + Connect）；`:307-354`（SAVED COMPUTERS 列表：Connect / X 删除，`:343 removeServer`）；`components/SettingsView.ets:92-140`（Computer 区：名称、url、Live/Reconnecting/Offline、版本、Reconnect / Disconnect）；`state/AppState.ets:89-116`（`init` 冷启动读 `servers` / `activeServer` 并自动 `connect`）、`:150-165`（`savePrefs`）、`:402`（`connect(server)`）。
+**鸿蒙现状（`228e12183`，704）**：`components/ConnectView.ets:256`（`Computer address` 标题 + `TextInput` + Connect）、`:65-79`（`prefillAddress()`：冷启动从 `activeServer().url` / 已保存首项预填，G1-1 已实现）；`:345-386`（SAVED COMPUTERS 列表：Connect / X 删除，`:378` `AppState.I.removeServer`）；`components/SettingsView.ets:92-160`（Computer 区：名称、url、Live/Reconnecting/Offline `:107`、`Encryption` `:118`、版本、Reconnect `:137` / Disconnect `:149`）；`state/AppState.ets:140-163`（`init` 冷启动读 `servers` / `activeServer` 并自动 `connect`，`:160-161`）、`:197-215`（`savePrefs`）、`:330-331`（`encryptionLabel()`：`connE2e ? 'End-to-end' : 'Transport only'`）、`:429`（`disconnect()`）、`:439-452`（`retryConnection()`）、`:482`（`connect(server)`）。
 
-**已知缺口（供工程师实现参考，不另开卡）**：① `ConnectView.ets:14` `@State address: string = ''` 冷启动不回填上次地址 → 离线落到连接页时要重输，需从 `activeServer().url` 预填；② 已保存地址的「改」当前语义 = 在连接页输入新地址另存一条（旧地址保留在列表里可删）——可接受，但需在验收时按此判定。
+**已知缺口（供工程师实现参考，不另开卡）**：① ~~`ConnectView.ets:14` 冷启动不回填上次地址~~ → **704 已补 `prefillAddress()`（`ConnectView.ets:65-79`）**，G1-1 由 704 真机判定；② 已保存地址的「改」当前语义 = 在连接页输入新地址另存一条（旧地址保留在列表里可删）——可接受，但需在验收时按此判定。
 
 > 14:32 口径更新（@alma 确认）：原缺口「设置页没有 Encryption 一列」已转进判定集（见 G1-5）；「`SettingsView` 对勾 16→15」属清单 §13.2 的 Minor，**不在 §六 判定集**，改了随 704 一并入库、不改也不算 704 失败项。
+> 16:17 回写：704（`228e12183`）已落 `Encryption` 行 `SettingsView.ets:118`、对勾改 15 在 `SettingsView.ets:284`、`prefillAddress()` 在 `ConnectView.ets:65-79`；上述 4 段行号已按 704 树重算。
 
 | # | 级别 | Given | When | Then（通过判据） |
 |---|---|---|---|---|
