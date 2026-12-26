@@ -11,6 +11,7 @@ import {
   withGenerating, withModel, withTitle
 } from '../model/Models';
 import { ThreadModel, ThreadHost } from './ThreadModel';
+import { ThreadSort } from './ThreadGrouping';
 import { AlmaApi, HealthInfo } from '../service/AlmaApi';
 import { ApiError, DirectBackend, normalizeServerUrl, parsePairingLink } from '../service/Backend';
 import { ThreadSocket } from '../service/ThreadSocket';
@@ -74,6 +75,8 @@ export class AppState implements ThreadHost {
   trash: ChatThread[] = [];
   toast: string = '';
   appearance: Appearance = 'system';
+  /** Sidebar sort (ChatSort.kt): Pinned = starred first (default), Recent = newest only. */
+  threadSort: ThreadSort = 'pinned';
   pendingPairing: PendingPairing | null = null;
 
   private backend: DirectBackend | null = null;
@@ -100,6 +103,8 @@ export class AppState implements ThreadHost {
       this.activeServerId = active;
       const app = this.prefs.getSync('appearance', 'system') as string;
       this.appearance = app === 'light' || app === 'dark' ? app as Appearance : 'system';
+      const sortRaw = this.prefs.getSync('threadSort', 'pinned') as string;
+      this.threadSort = sortRaw === 'recent' ? 'recent' : 'pinned';
     } catch (err) {
       this.servers = [];
     }
@@ -157,9 +162,18 @@ export class AppState implements ThreadHost {
       p.putSync('servers', JSON.stringify(rows));
       p.putSync('activeServer', this.activeServerId);
       p.putSync('appearance', this.appearance);
+      p.putSync('threadSort', this.threadSort);
       p.flush();
     } catch (err) {
       // persistence is best-effort
+    }
+  }
+
+  setThreadSort(sort: ThreadSort): void {
+    if (this.threadSort !== sort) {
+      this.threadSort = sort;
+      this.savePrefs();
+      this.bump();
     }
   }
 

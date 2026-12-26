@@ -1,10 +1,15 @@
 // How the sidebar turns the flat thread list into sections: the loose chats
 // first, then one section per project (workspace). Mirrors the shape of
-// android-native threads/ThreadGrouping.kt (the GTD statuses, lead nesting
-// and label filters are not ported yet).
+// android-native threads/ThreadGrouping.kt: child workspaces roll up to their
+// root project, "Pinned" puts starred chats first while "Recent" is pure
+// newest-first (ChatSort.kt), and the jump palette (ChatPalette.kt) reuses
+// the same title search. GTD statuses and drag order are not ported yet.
 
 import { ChatThread, Workspace } from '../model/Models';
 import { displayTitle } from '../common/Util';
+
+/** ChatSort.kt on the phone: starred chats first, or plain newest-first. */
+export type ThreadSort = 'pinned' | 'recent';
 
 export interface ThreadSection {
   key: string;
@@ -28,12 +33,50 @@ export function isListable(t: ChatThread): boolean {
   return !t.isHidden && !t.isBackgroundRun && !t.isArchived;
 }
 
+/** Follows parentWorkspaceId up to the root project (ThreadGrouping.rootId), guarding cycles. */
+export function rootId(id: string, byId: Map<string, Workspace>): string {
+  let current = id;
+  const seen: Set<string> = new Set<string>();
+  while (true) {
+    const ws = byId.get(current);
+    if (ws === undefined) {
+      break;
+    }
+    const parent = ws.parentWorkspaceId;
+    if (parent === null || parent.length === 0) {
+      break;
+    }
+    if (seen.has(current)) {
+      break;
+    }
+    seen.add(current);
+    current = parent;
+  }
+  return current;
+}
+
 export function matchesQuery(t: ChatThread, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (q.length === 0) {
     return true;
   }
   return displayTitle(t.title).toLowerCase().includes(q);
+}
+
+/** Pinned: favourite (starred) chats first, then newest; Recent: newest only. */
+export function sortThreads(threads: ChatThread[], sort: ThreadSort): ChatThread[] {
+  const out = threads.slice();
+  if (sort === 'pinned') {
+    out.sort((a: ChatThread, b: ChatThread) => {
+      if (a.isFavorited !== b.isFavorited) {
+        return a.isFavorited ? -1 : 1;
+      }
+      return b.updatedAt - a.updatedAt;
+    });
+  } else {
+    out.sort((a: ChatThread, b: ChatThread) => b.updatedAt - a.updatedAt);
+  }
+  return out;
 }
 
 export function archivedThreads(threads: ChatThread[]): ChatThread[] {
@@ -50,27 +93,40 @@ export function archivedThreads(threads: ChatThread[]): ChatThread[] {
 
 /** The sidebar sections for [projectFilter] (null = all, '' = chats without a project) and [query]. */
 export function buildSections(threads: ChatThread[], workspaces: Workspace[], projectFilter: string | null,
-  query: string): ThreadSection[] {
+  query: string, sort: ThreadSort = 'pinned'): ThreadSection[] {
   const byId: Map<string, Workspace> = new Map<string, Workspace>();
   for (let i = 0; i < workspaces.length; i++) {
     byId.set(workspaces[i].id, workspaces[i]);
   }
+  const q = query.trim().toLowerCase();
   const loose: ChatThread[] = [];
   const perProject: Map<string, ChatThread[]> = new Map<string, ChatThread[]>();
   for (let i = 0; i < threads.length; i++) {
     const t = threads[i];
-    if (!isListable(t) || !matchesQuery(t, query)) {
+    if (!isListable(t)) {
       continue;
     }
     const wid = t.workspaceId;
+    let root = '';
     if (wid !== null && wid.length > 0 && byId.has(wid)) {
-      // '' means the loose "Chats" view only: project threads are left out there.
-      if (projectFilter !== null && projectFilter !== wid) {
+      root = rootId(wid, byId);
+    }
+    if (q.length > 0) {
+      const ws = root.length > 0 ? byId.get(root) : undefined;
+      const inTitle = displayTitle(t.title).toLowerCase().includes(q);
+      const inProject = ws !== undefined && ws.displayName.toLowerCase().includes(q);
+      if (!inTitle && !inProject) {
         continue;
       }
-      const list = perProject.get(wid);
+    }
+    if (root.length > 0) {
+      // '' means the loose "Chats" view only: project threads are left out there.
+      if (projectFilter !== null && projectFilter !== root) {
+        continue;
+      }
+      const list = perProject.get(root);
       if (list === undefined) {
-        perProject.set(wid, [t]);
+        perProject.set(root, [t]);
       } else {
         list.push(t);
       }
@@ -83,9 +139,8 @@ export function buildSections(threads: ChatThread[], workspaces: Workspace[], pr
   }
   const sections: ThreadSection[] = [];
   if (projectFilter === null || projectFilter === '') {
-    loose.sort((a: ChatThread, b: ChatThread) => b.updatedAt - a.updatedAt);
     if (loose.length > 0 || projectFilter === '') {
-      sections.push({ key: 'loose', title: 'Chats', projectId: '', threads: loose });
+      sections.push({ key: 'loose', title: 'Chats', projectId: '', threads: sortThreads(loose, sort) });
     }
   }
   // Projects that survived the filter, most recently active first.
@@ -102,12 +157,11 @@ export function buildSections(threads: ChatThread[], workspaces: Workspace[], pr
     const pid = pids[i];
     const ws = byId.get(pid);
     const list = perProject.get(pid) ?? [];
-    list.sort((a: ChatThread, b: ChatThread) => b.updatedAt - a.updatedAt);
     sections.push({
       key: 'project:' + pid,
       title: ws !== undefined ? ws.displayName : 'Project',
       projectId: pid,
-      threads: list,
+      threads: sortThreads(list, sort),
     });
   }
   return sections;
@@ -125,4 +179,57 @@ export function projectChoices(workspaces: Workspace[]): ProjectChoice[] {
     out.push({ id: workspaces[i].id, label: workspaces[i].displayName });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ jump palette (B5, ChatPalette.kt)
+
+export interface PaletteItem {
+  /** Thread id, or 'new' for the New Chat row (unique ForEach key). */
+  id: string;
+  /** null = the New Chat row. */
+  thread: ChatThread | null;
+  /** Ctrl+1..9 hint on the first nine chats when nothing is typed; 0 = none. */
+  shortcut: number;
+}
+
+/** Rows shown in the Ctrl+K palette: New Chat first, then the chats that match [query]. */
+export function paletteItems(threads: ChatThread[], query: string): PaletteItem[] {
+  const q = query.trim().toLowerCase();
+  const chats: ChatThread[] = [];
+  for (let i = 0; i < threads.length; i++) {
+    if (isListable(threads[i])) {
+      chats.push(threads[i]);
+    }
+  }
+  chats.sort((a: ChatThread, b: ChatThread) => b.updatedAt - a.updatedAt);
+  const out: PaletteItem[] = [];
+  const newRow: PaletteItem = { id: 'new', thread: null, shortcut: 0 };
+  if (q.length === 0) {
+    out.push(newRow);
+    const n = chats.length < 9 ? chats.length : 9;
+    for (let i = 0; i < n; i++) {
+      out.push({ id: chats[i].id, thread: chats[i], shortcut: i + 1 });
+    }
+    return out;
+  }
+  if ('new chat'.includes(q)) {
+    out.push(newRow);
+  }
+  let added = 0;
+  for (let i = 0; i < chats.length && added < 12; i++) {
+    const t = chats[i];
+    if (displayTitle(t.title).toLowerCase().includes(q)) {
+      out.push({ id: t.id, thread: t, shortcut: 0 });
+      added += 1;
+    }
+  }
+  return out;
+}
+
+/** The next selection index after moving [by] rows in a list of [n] (wraps around). */
+export function paletteMove(selection: number, by: number, n: number): number {
+  if (n <= 0) {
+    return 0;
+  }
+  return (selection + by + n) % n;
 }

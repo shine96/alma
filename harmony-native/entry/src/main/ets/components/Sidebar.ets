@@ -5,7 +5,7 @@
 import { displayTitle, shortTime } from '../common/Util';
 import { ChatThread, Workspace } from '../model/Models';
 import { AppState } from '../state/AppState';
-import { ProjectChoice, ThreadSection, buildSections, projectChoices } from '../state/ThreadGrouping';
+import { PaletteItem, ProjectChoice, ThreadSection, buildSections, paletteItems, paletteMove, projectChoices } from '../state/ThreadGrouping';
 import { isDarkNow, paletteFor } from '../theme/Theme';
 
 @Component
@@ -22,6 +22,10 @@ export struct Sidebar {
   @State renameText: string = '';
   @State moveId: string = '';
   @State confirmDeleteId: string = '';
+  @State collapsed: string[] = [];
+  @State paletteOpen: boolean = false;
+  @State paletteQuery: string = '';
+  @State paletteSel: number = 0;
 
   private state(): AppState {
     return AppState.I;
@@ -29,7 +33,44 @@ export struct Sidebar {
 
   private sections(): ThreadSection[] {
     const s = AppState.I;
-    return buildSections(s.threads, s.workspaces, s.selectedProject, this.query);
+    return buildSections(s.threads, s.workspaces, s.selectedProject, this.query, s.threadSort);
+  }
+
+  private isCollapsed(key: string): boolean {
+    return this.collapsed.includes(key);
+  }
+
+  private toggleCollapse(key: string): void {
+    if (this.collapsed.includes(key)) {
+      this.collapsed = this.collapsed.filter((k: string) => k !== key);
+    } else {
+      this.collapsed = this.collapsed.concat([key]);
+    }
+  }
+
+  private paletteRows(): PaletteItem[] {
+    return paletteItems(AppState.I.threads, this.paletteQuery);
+  }
+
+  private openPalette(): void {
+    this.paletteQuery = '';
+    this.paletteSel = 0;
+    this.paletteOpen = true;
+  }
+
+  private closePalette(): void {
+    this.paletteOpen = false;
+    this.paletteQuery = '';
+    this.paletteSel = 0;
+  }
+
+  private pickPalette(item: PaletteItem): void {
+    this.closePalette();
+    if (item.thread === null) {
+      this.onNewChat();
+    } else {
+      this.onOpenThread(item.thread.id);
+    }
   }
 
   private actionThread(): ChatThread | null {
@@ -71,6 +112,11 @@ export struct Sidebar {
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
 
+      if (t.isFavorited) {
+        Text('★')
+          .fontSize(11)
+          .fontColor(paletteFor(isDarkNow()).accent)
+      }
       if (t.isGenerating) {
         Text('●')
           .fontSize(9)
@@ -258,6 +304,18 @@ export struct Sidebar {
             .fontColor(this.state().socketConnected ? paletteFor(isDarkNow()).ok : paletteFor(isDarkNow()).textTertiary)
             .margin({ left: 2 })
           Blank()
+          Text(this.state().threadSort === 'pinned' ? '★' : '↕')
+            .fontSize(15)
+            .fontColor(this.state().threadSort === 'pinned' ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary)
+            .padding(6)
+            .onClick(() => {
+              AppState.I.setThreadSort(AppState.I.threadSort === 'pinned' ? 'recent' : 'pinned');
+            })
+          Text('⌘K')
+            .fontSize(12)
+            .fontColor(paletteFor(isDarkNow()).textSecondary)
+            .padding(6)
+            .onClick(() => this.openPalette())
           Text('↻')
             .fontSize(18)
             .fontColor(paletteFor(isDarkNow()).textSecondary)
@@ -362,19 +420,31 @@ export struct Sidebar {
           List() {
             ForEach(this.sections(), (sec: ThreadSection) => {
               ListItem() {
-                Text(sec.title.toUpperCase())
-                  .fontSize(11)
-                  .fontWeight(FontWeight.Medium)
-                  .fontColor(paletteFor(isDarkNow()).textTertiary)
-                  .width('100%')
-                  .padding({ left: 14, right: 14, top: 10, bottom: 2 })
-              }
-              ForEach(sec.threads, (t: ChatThread) => {
-                ListItem() {
-                  this.ThreadRow(t)
+                Row({ space: 6 }) {
+                  Text(this.isCollapsed(sec.key) ? '▸' : '▾')
+                    .fontSize(10)
+                    .fontColor(paletteFor(isDarkNow()).textTertiary)
+                  Text(sec.title.toUpperCase())
+                    .fontSize(11)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(paletteFor(isDarkNow()).textTertiary)
+                    .layoutWeight(1)
+                  Text(String(sec.threads.length))
+                    .fontSize(11)
+                    .fontColor(paletteFor(isDarkNow()).textTertiary)
                 }
-              }, (t: ChatThread) => t.id)
-            }, (sec: ThreadSection) => sec.key)
+                .width('100%')
+                .padding({ left: 14, right: 14, top: 10, bottom: 2 })
+                .onClick(() => this.toggleCollapse(sec.key))
+              }
+              if (!this.isCollapsed(sec.key)) {
+                ForEach(sec.threads, (t: ChatThread) => {
+                  ListItem() {
+                    this.ThreadRow(t)
+                  }
+                }, (t: ChatThread) => t.id + (t.isFavorited ? '*' : '') + (t.isGenerating ? '~' : ''))
+              }
+            }, (sec: ThreadSection) => sec.key + ':' + (this.isCollapsed(sec.key) ? 'c' : 'o') + ':' + sec.threads.length)
           }
           .width('100%')
           .layoutWeight(1)
@@ -419,6 +489,87 @@ export struct Sidebar {
           this.moveId = '';
           this.confirmDeleteId = '';
         })
+      }
+      if (this.paletteOpen) {
+        Column() {
+          Column() {
+            TextInput({ text: this.paletteQuery, placeholder: 'Go to a chat' })
+              .fontSize(15)
+              .height(42)
+              .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)
+              .fontColor(paletteFor(isDarkNow()).text)
+              .placeholderColor(paletteFor(isDarkNow()).textTertiary)
+              .onChange((v: string) => {
+                this.paletteQuery = v;
+                this.paletteSel = 0;
+              })
+              .onSubmit(() => {
+                const rows = this.paletteRows();
+                if (rows.length > 0) {
+                  const i = this.paletteSel < rows.length ? this.paletteSel : 0;
+                  this.pickPalette(rows[i]);
+                }
+              })
+              .onKeyEvent((e: KeyEvent) => {
+                if (e.type !== KeyType.Down) {
+                  return;
+                }
+                const n = this.paletteRows().length;
+                if (e.keyCode === 2013) {
+                  this.paletteSel = paletteMove(this.paletteSel, 1, n);
+                } else if (e.keyCode === 2012) {
+                  this.paletteSel = paletteMove(this.paletteSel, -1, n);
+                } else if (e.keyCode === 2070) {
+                  this.closePalette();
+                }
+              })
+            List() {
+              ForEach(this.paletteRows(), (item: PaletteItem, idx: number) => {
+                ListItem() {
+                  Row({ space: 10 }) {
+                    Text(item.thread === null ? '＋' : '💬')
+                      .fontSize(14)
+                      .fontColor(paletteFor(isDarkNow()).accent)
+                    Text(item.thread === null ? 'New Chat' : displayTitle((item.thread as ChatThread).title))
+                      .fontSize(14.5)
+                      .fontColor(paletteFor(isDarkNow()).text)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .layoutWeight(1)
+                    if (item.shortcut > 0) {
+                      Text('Ctrl+' + String(item.shortcut))
+                        .fontSize(11.5)
+                        .fontColor(paletteFor(isDarkNow()).textTertiary)
+                    }
+                  }
+                  .width('100%')
+                  .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+                  .borderRadius(10)
+                  .backgroundColor(idx === this.paletteSel ? paletteFor(isDarkNow()).selected : Color.Transparent)
+                  .onClick(() => this.pickPalette(item))
+                }
+              }, (item: PaletteItem, idx: number) => item.id + ':' + String(item.shortcut) + ':' + String(idx === this.paletteSel))
+            }
+            .width('100%')
+            .height(300)
+            .margin({ top: 6 })
+          }
+          .width('92%')
+          .constraintSize({ maxWidth: 520 })
+          .padding(10)
+          .backgroundColor(paletteFor(isDarkNow()).surface)
+          .borderRadius(18)
+          .margin({ top: 40 })
+          .onClick(() => {
+            // consume taps on the card
+          })
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.Start)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor(paletteFor(isDarkNow()).overlay)
+        .onClick(() => this.closePalette())
       }
     }
     .width('100%')
