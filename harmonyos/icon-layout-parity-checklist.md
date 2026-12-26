@@ -84,12 +84,12 @@
 |---|---|---|---|---|
 | B1 | 双栏断点 | design/Ios.kt:1519 `screenWidthDp >= 600 && smallestScreenWidthDp >= 600` | Index.ets:17 `MQ_MD '(min-width: 600vp)'`、:74 matchMediaSync、:235-240 onAreaChange `w >= 600`（:239） | 近似（鸿蒙只看宽，未看 smallestWidth） |
 | B2 | 侧栏宽度 | ThreadsView.kt:2157 `maxWidth<820 → max(260, maxWidth*0.4)`，否则 340dp | Index.ets:117-123 `sidebarWidth()`：`w < 820 ? Math.max(260, w * 0.4) : 340`（:122） | 已对齐 |
-| B3 | 卡片行内边距 | :1600 card 行 `padding(horizontal=gutter 16dp)`，row `vertical 12dp`；:1855 sidebar 行 `top/bottom 9dp` | Sidebar.ets:152-157 row `left/right 16`（选中 6）、`top/bottom 9`（:155-156） | 已对齐（sidebar 行 9dp = :1855；card 行未实现见 B8） |
-| B4 | gutter | Theme.kt:160 16dp | Sidebar.ets:360 头部 `padding({ left: 16, ... })`；行 gutter 见 B3 | 已对齐 |
-| B5 | 双栏选中行 | :1604、:1847 `padding(horizontal=10dp)` + `RoundedCornerShape(12.dp)` + `Sys.fill` | Sidebar.ets:158-160 `margin left/right 10` + `borderRadius(12)` + `selected` 底 | 已对齐 |
-| B6 | 排序控件图标 | ChatSort.kt:16-19 `Pinned(star) / Recent(clock) / Manual(line.3.horizontal)`，走 `Sym` 矢量 | Sidebar.ets:338-343 `Icon` `Star` / `Clock`（:339） | 已对齐（Manual 不在本端二态切换内） |
-| B7 | 星标行图标 | ThreadsView.kt:1989 `Sym("StarFill")` | Sidebar.ets:142 `Icon({ name: 'StarFill', iconSize: 11, ... star })` | 已对齐 |
-| B8 | 卡片圆角 | :1444、:1597 `RoundedCornerShape(26.dp)`（in-card 分组卡） | Sidebar.ets:444-478 分组为「组头 + 平铺行」，无 in-card 卡片容器（未用 `surfaceCard`） | **未实现**（差异，Minor；26dp 已记入 Radius.card 备用） |
+| B3 | 卡片行内边距 | :1600 card 行 `padding(horizontal=gutter 16dp)`，row `vertical 12dp`；:1855 sidebar 行 `top/bottom 9dp` | Sidebar.ets:160-165 row `left/right 16`（选中 6）、`top/bottom 9`（:163-164） | 已对齐（sidebar 行 9dp = :1855；card 行未实现见 B8） |
+| B4 | gutter | Theme.kt:160 16dp | Sidebar.ets:368 头部 `padding({ left: 16, ... })`；行 gutter 见 B3 | 已对齐 |
+| B5 | 双栏选中行 | :1604、:1847 `padding(horizontal=10dp)` + `RoundedCornerShape(12.dp)` + `Sys.fill` | Sidebar.ets:166-168 `margin left/right 10` + `borderRadius(12)` + `selected` 底 | 已对齐 |
+| B6 | 排序控件图标 | ChatSort.kt:16-19 `Pinned(star) / Recent(clock) / Manual(line.3.horizontal)`，走 `Sym` 矢量 | Sidebar.ets:346-351 `Icon` `Star` / `Clock`（:347） | 已对齐（Manual 不在本端二态切换内） |
+| B7 | 星标行图标 | ThreadsView.kt:1989 `Sym("StarFill")` | Sidebar.ets:150 `Icon({ name: 'StarFill', iconSize: 11, ... star })` | 已对齐 |
+| B8 | 卡片圆角 | :1444、:1597 `RoundedCornerShape(26.dp)`（in-card 分组卡） | Sidebar.ets:452-486 分组为「组头 + 平铺行」，无 in-card 卡片容器（未用 `surfaceCard`） | **未实现**（差异，Minor；26dp 已记入 Radius.card 备用） |
 
 ### 3.C 聊天页（MessageRow.kt / ComposerBarLayout.kt / ComposerView.kt ↔ MessageItem.ets / ChatView.ets）
 
@@ -98,11 +98,11 @@
 | C1 | 用户气泡圆角 | MessageRow.kt:566 `RoundedCornerShape(20.dp)`（= Theme.kt:153 Radius.bubble） | MessageItem.ets:319 `borderRadius(20)` | 已对齐 |
 | C2 | 用户气泡内边距 | :567 `horizontal 15.dp, vertical 10.dp` | MessageItem.ets:317 `left/right 15, top/bottom 10` | 已对齐 |
 | C3 | 气泡右侧最小留白 | :512 `Spacer(Modifier.width(48.dp))` | MessageItem.ets:324 `.padding({ left: 48 })`（用户行右对齐） | 已对齐 |
-| C4 | 消息左右 gutter | :502 `Theme.Spacing.gutter` 16dp | MessageItem.ets:371 `.padding({ left: 16, right: 16 })`；ChatView.ets:965 列表 `padding({ left: 16, right: 16, top: 10 })` | 已对齐 |
-| C5 | 消息间距 | Theme.kt:161 `messageGap = 18.dp`（ChatView.kt:1113 spacedBy） | ChatView.ets:904 `List({ space: 18, ... })` | 已对齐 |
+| C4 | 消息左右 gutter | :502 `Theme.Spacing.gutter` 16dp | MessageItem.ets:371 `.padding({ left: 16, right: 16 })`；ChatView.ets:989 列表 `padding({ left: 16, right: 16, top: 10 })` | 已对齐 |
+| C5 | 消息间距 | Theme.kt:161 `messageGap = 18.dp`（ChatView.kt:1113 spacedBy） | ChatView.ets:928 `List({ space: 18, ... })` | 已对齐 |
 | C6 | 输入栏圆角 | ComposerBarLayout.kt:44 `cardRadius 22.dp`（pill :43 26dp） | ChatView.ets:715 TextArea `borderRadius(22)` | 已对齐 |
-| C7 | 发送按钮图标 | ComposerView.kt:1849 `Sym("arrow.up.bold", sysFont(15, Bold))` | ChatView.ets:738 `Icon({ name: 'ArrowUpBold', iconSize: 18, ... onAccent })`，42×42 圆（:740-743） | 已对齐 |
-| C8 | 停止按钮图标 | :1849 `Sym("stop.fill")` → SquareFill | ChatView.ets:726 `Icon({ name: 'SquareFill', iconSize: 14, ... danger })` | 已对齐 |
+| C7 | 发送按钮图标 | ComposerView.kt:1849 `Sym("arrow.up.bold", sysFont(15, Bold))` | ChatView.ets:762 `Icon({ name: 'ArrowUpBold', iconSize: 18, ... onAccent })`，42×42 圆（:764-767） | 已对齐 |
+| C8 | 停止按钮图标 | :1849 `Sym("stop.fill")` → SquareFill | ChatView.ets:750 `Icon({ name: 'SquareFill', iconSize: 14, ... danger })` | 已对齐 |
 | C9 | 输入框最小/最大高 | ComposerView.kt:1561 `heightIn(min = 36.dp)`（+ padding top/bottom 7）；:1623 `TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = 6)` | ChatView.ets:717 `.constraintSize({ minHeight: 36, maxHeight: 146 })`、:718 `.maxLines(6)` | 已对齐（maxHeight 146 按 6 行上限取值） |
 | C10 | 输入框占位文案 | ComposerView.kt:1573 `"Message Alma"`（IosFont.message 17sp，:1574） | ChatView.ets:709 `placeholder: 'Message Alma'` + :711 `fontSize(17)` | 已对齐 |
 | C11 | 顶栏标题字号 | TitleCapsule.kt:83 `IosFont.subheadline.semibold` = 15sp / SemiBold（Type.kt:132） | ChatView.ets:627-629 `fontSize(15)` + `fontWeight(600)` | 已对齐 |
@@ -174,7 +174,7 @@
 - **图标**：`SymIcons` 206 符号 + `Icon` 组件；组件内 Unicode 占位清零（含侧栏跳转面板的 `＋`/`💬`），所用符号名全部命中 206 个表。
 - **布局对齐**：§3.A A1–A9 已对齐（A10 右上关闭未实现）；§3.B B2–B7 已对齐（B1 近似、B8 未实现）；§3.C C1–C11 全部对齐。
   - A7：`Paste a pairing link` → `PasteDialog`（TextInput `alma://connect?…` + Cancel/Connect，对应 PairingView.kt:88-96 IosAlert 字段）
-  - B6：排序控件图标改为 Android ChatSort 的 `Star` / `Clock`（Sidebar.ets:339）
+  - B6：排序控件图标改为 Android ChatSort 的 `Star` / `Clock`（Sidebar.ets:347）
   - C9：`minHeight 36 / maxHeight 146 / maxLines 6`（ChatView.ets:717-718）；C10：`placeholder: 'Message Alma'` + 17sp（:709、:711）；C11：顶栏标题 15sp / 600（:627-629）
 - **验证**：host-tests 80/80（`visual.test.ts` 7 条源码守卫）；`assembleHap` BUILD SUCCESSFUL（含 SignHap）。
 - **仍存差异**：A10 未实现；B1 只看宽不看 smallestWidth（近似）；B8 无 in-card 26dp 卡片容器（未实现）。
@@ -185,9 +185,9 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 
 | # | 安卓 file:line · 期望值 | 鸿蒙 M2a-5 提交 file:line · 现状 | 判定 |
 |---|---|---|---|
-| B8 | ThreadsView.kt:1444/1597 卡片容器 26dp | Sidebar.ets:444-478 分组为「组头 + 平铺行」，仍无 26dp 卡片容器（未实现） | 不一致 Minor（未实现，保留） |
+| B8 | ThreadsView.kt:1444/1597 卡片容器 26dp | Sidebar.ets:452-486 分组为「组头 + 平铺行」，仍无 26dp 卡片容器（未实现） | 不一致 Minor（未实现，保留） |
 | C3 | MessageRow.kt:512 右侧留 48dp | MessageItem.ets:324 `.padding({ left: 48 })`（用户行右对齐） | 已对齐 |
-| C5 | Theme.kt:161 messageGap 18dp（ChatView.kt:1113） | ChatView.ets:904 `List({ space: 18, ... })` | 已对齐 |
+| C5 | Theme.kt:161 messageGap 18dp（ChatView.kt:1113） | ChatView.ets:928 `List({ space: 18, ... })` | 已对齐 |
 | C9 | ComposerView.kt:1561 min 36dp、:1623 最多 6 行 | ChatView.ets:717-718 `.constraintSize({ minHeight: 36, maxHeight: 146 })`、`.maxLines(6)` | 已对齐 |
 | C10 | ComposerView.kt:1573 "Message Alma"（无省略号），17sp | ChatView.ets:709 `placeholder: 'Message Alma'`、:711 `fontSize(17)` | 已对齐（文案 + 字号） |
 | C11 | ChatView.kt:1477 TitleCapsule → TitleCapsule.kt:78 subheadline.semibold = 15sp SemiBold | ChatView.ets:627-629 `fontSize(15)` + `fontWeight(600)` | 已对齐 |
@@ -242,7 +242,7 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 - §3.B B6 排序控件图标按安卓 ChatSort 用 `Star` / `Clock`（Sidebar.ets:339），不是 StarFill / ArrowUpDown
 - §3.C C10 输入框文案 + 字号：`placeholder: 'Message Alma'` + `fontSize(17)`（ChatView.ets:709、:711，对应 ComposerView.kt:1573-1574）
 - §3.C C9 输入框 `minHeight 36 / maxHeight 146 / maxLines 6`（ChatView.ets:717-718）；146 = 6 行 × 22 行高 + 上下 7dp
-- 侧栏跳转面板（Ctrl+K）的 `＋` / `💬` 也换成 `Icon`（Plus / MessageCircle，Sidebar.ets:554-558）
+- 侧栏跳转面板（Ctrl+K）的 `＋` / `💬` 也换成 `Icon`（Plus / MessageCircle，Sidebar.ets:562-566）
 
 ### 10.B 仍存在的已知差异（不阻塞 M2a-5 提交）
 
@@ -274,3 +274,13 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 - 偶奇填充本地验证（不进仓库）：`harmony-icons/fill-verification.md` + `harmony-icons/icon-fill-preview.svg`（software-engineer 工作目录）—— 480×480 栅格 even-odd vs non-zero 逐像素比较：30 个 kind=2 填充符号中 29 个完全一致；只有 `SparklesRectangleStack`（未在组件中使用）不一致。P0 10 个 f() 图标全部一致；孔数 CircleCheckFill 1 / CircleXFill 1 / CircleAlertFill 2 / HandFill 3 / CameraFill 1（环孔 + 中心点）/ StarFill、FolderFill、SquareFill、MessagesSquareFill、PlayFill 0
 - versionCode 700→701（可覆盖 700 安装）
 - 行号漂移：MessageItem.ets 因本提交整体 +24（C1 :295→:319、C2 :293→:317、C3 :300→:324、C4 :347→:371，已回写 §3/§8）
+
+## 12. M3 键鼠 / 三形态（本提交）
+
+- 硬件键盘 Enter 发送（Shift / Ctrl / Alt + Enter 换行；软键盘 Enter 仍换行）：`components/ChatView.ets` TextArea `.onKeyPreIme`（ComposerView.kt:1608-1630）
+- Esc 关闭弹层 / 取消编辑：ChatView 根 Stack `.onKeyEvent`（keyCode 2070）
+- Ctrl+K / ⌘K 打开会话跳转面板（R-5）：`pages/Index.ets` 根 Stack `.onKeyEvent` → AppStorage `almaPaletteTick` → `components/Sidebar.ets` `@Watch('onPaletteTick')` → `openPalette()`
+- 断点：<600vp 单栏（compact）、600–840vp 双栏（medium）、≥840vp 宽侧栏（expanded）；UIContext 媒体查询 + 根 Stack `onAreaChange` 双源（Index.ets:17、:74、:235-241）；侧栏宽 `w < 820 ? max(260, w*0.4) : 340`（:117-123）；2in1 窗口缩放实时切
+- versionCode 701→702
+- 验证：host-tests 91/91；`assembleHap` BUILD SUCCESSFUL（含 SignHap）
+- 行号漂移（本提交）：ChatView.ets 自 :722 起 +24（C4 :989、C5 :928、C7 :762、C8 :750）；Sidebar.ets 自 :20 起 +8（B3 :160-165、B4 :368、B5 :166-168、B6 :347、B7 :150、B8 :452-486），已回写 §3/§8

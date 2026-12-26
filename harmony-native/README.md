@@ -111,6 +111,9 @@ failed to install bundle. code:9568320 error: no signature file.
 | 设置 | `settings/SettingsView` | 电脑信息/重连/断开、保存的电脑、添加电脑、外观（系统/浅/深）、默认模型、关于 |
 | 响应式三形态 | `design/BreakpointSystem`、`SplitSidebar` | <600vp 单栏（列表↔聊天栈式切换）；600–840vp 双栏窄侧栏；≥840vp 双栏宽侧栏；2in1 窗口缩放实时切 |
 | 深色模式 | `design/Theme` | 跟随系统 `colorMode`，可手动覆盖；token 见 `theme/Theme.ets` |
+| 图标与视觉对齐（M2a-5） | `design/SymIcons.kt`、`design/Theme.kt` | 206 符号矢量图标（`theme/SymIcons.ets` + `components/Icon.ets`，24 视口 / 1.55 线宽 / 整体 transform 缩放）；石墨调色板明暗两套与 Radius/Space token 对齐安卓；逐项对照见 `harmonyos/icon-layout-parity-checklist.md` |
+| 工具状态行 | `chat/MessageRow.kt` ToolStatusLine / ToolLine | `common/ToolStatus.ets`：CircleXFill Failed / CircleCheckFill Done / CircleAlertFill Timed out·Exit N·Killed by S / HandFill Waiting for approval / Clock Running / spinner；时长 345 ms / 1.2 s |
+| 键鼠（2in1 / 硬件键盘） | `chat/ComposerView.kt` onPreviewKeyEvent、会话跳转面板 | 硬件键盘 Enter 发送（Shift/Ctrl/Alt+Enter 换行，软键盘 Enter 仍换行）；Esc 关闭弹层 / 取消编辑；Ctrl+K（⌘K）打开会话跳转面板 |
 
 ### 尚未移植（按里程碑归入后续 / backlog）
 
@@ -121,11 +124,15 @@ failed to install bundle. code:9568320 error: no signature file.
 - **设置里的电脑端配置**：Providers / Coding Agents / Voice input / Features / App icon / Desktop update / Notifications / MCP / Skills 管理页。
 - **系统集成**：推送（Push）、分享接收（ShareTarget）、快捷方式、通知、后台保活、前景服务、应用内更新。
 - **渲染长尾**：表格、Mermaid、LaTeX、外链点击、代码高亮配色。
-- **测试**：逻辑层已有 50 个宿主机等价用例（`host-tests/`）；Hypium 设备端/集成测试、真机走查待签名就绪后补。
+- **测试**：逻辑层已有 91 个宿主机等价用例（`host-tests/`，含视觉/布局源码守卫与工具状态派生）；Hypium 设备端测试未做，页面走查由 QA 真机完成。
 
 ## 验证记录
 
 - 2026-12-26：`hvigorw assembleHap` 通过（BUILD SUCCESSFUL，HAP 约 1.0 MB，仅剩 "Function may throw exceptions" 类告警）。
 - 2026-12-26：`host-tests` 50/50 通过。单测在编写过程中抓到并修掉 2 个真实 bug：`ThreadListing.with` 把 `rows` 的 `[index, thread]` 元组当对象解析导致列表增量永不生效；`buildSections` 在「仅 Chats」筛选下仍混入项目会话。
 - 2026-12-26：真机 `hdc list targets` → MLR-AL00（HarmonyOS 7.0.0.130，API 26）。未签名 HAP 安装报 `code:9568320 error: no signature file`，停在签名一步；`com.jiyu.alma` 需要 DevEco 自动签名材料（或在真机上走一次 IDE 自动签名）。
-- 尚未完成的运行期验证：真机/模拟器上的首启、连接电脑、流式对话实测（等签名就绪）。
+- 2026-12-26（M1 + P0 首轮真机，平板 MLR-AL00 / API 26）：signed HAP 实机走查通过连接/会话列表/流式聊天/设置；修掉 QA-BUG-001…007（WS Origin、ArkUI rev 依赖、顶层数组解析、排序 key、乐观气泡 id、媒体查询、键盘避让）。
+- 2026-12-26（M2a-5 视觉对齐，1e76165cf）：`host-tests` 80/80；`assembleHap` BUILD SUCCESSFUL（含 SignHap，versionCode 700）。
+- 2026-12-26（工具状态行图标，e3e7470be）：`host-tests` 91/91；`assembleHap` BUILD SUCCESSFUL（versionCode 701）。偶奇填充本地栅格验证见 software-engineer 工作目录 `harmony-icons/fill-verification.md`（30 个 kind=2 填充符号 29 个 even-odd == non-zero，仅未使用的 SparklesRectangleStack 不同）。
+- 2026-12-26（M3 键鼠 / 断点）：硬件键盘 Enter 发送、Esc 关闭弹层、Ctrl+K 跳转面板；断点 <600vp 单栏 / 600–840vp 双栏 / ≥840vp 宽侧栏，2in1 窗口缩放由根 Stack onAreaChange 实时切换，侧栏宽 = `w<820 ? max(260, w*0.4) : 340`。
+- 形态覆盖现状（2026-12-26）：**平板真机 = 唯一验收设备**（Owner 口径）；手机真机待 Owner 接入；2in1「后续再说」暂缓验证。未在模拟器上取验收结论。

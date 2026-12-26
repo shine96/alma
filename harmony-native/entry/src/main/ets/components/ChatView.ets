@@ -720,6 +720,30 @@ export struct ChatView {
           .onChange((v: string) => {
             this.inputText = v;
           })
+          // ComposerView.kt:1608-1630 (onPreviewKeyEvent): a physical keyboard's
+          // Return sends the message; Shift / Ctrl / Alt + Return breaks the line.
+          // The soft keyboard's Return keeps its default (newline here): IMEs
+          // send Enter as a key event too, so keySource must be Keyboard.
+          .onKeyPreIme((e: KeyEvent): boolean => {
+            if (e.type !== KeyType.Down) {
+              return false;
+            }
+            if (e.keyCode !== 2054 && e.keyCode !== 2119) {
+              return false;
+            }
+            if (e.keySource !== KeySource.Keyboard) {
+              return false;
+            }
+            let mod = false;
+            if (e.getModifierKeyState !== undefined) {
+              mod = e.getModifierKeyState(['Shift']) || e.getModifierKeyState(['Ctrl']) || e.getModifierKeyState(['Alt']);
+            }
+            if (mod) {
+              return false;
+            }
+            this.doSend();
+            return true;
+          })
 
         if (this.isGenerating()) {
           Stack({ alignContent: Alignment.Center }) {
@@ -1021,5 +1045,21 @@ export struct ChatView {
     }
     .width('100%')
     .height('100%')
+    // Hardware keyboard Esc: closes the open sheet, or leaves message editing
+    // (ComposerView.kt:1613-1621: Esc cancels the reply / closes the trigger).
+    .onKeyEvent((e: KeyEvent) => {
+      if (e.type !== KeyType.Down || e.keyCode !== 2070) {
+        return;
+      }
+      if (this.sheet.length > 0) {
+        this.closeSheet();
+        e.stopPropagation();
+      } else if (this.editingId.length > 0) {
+        this.editingId = '';
+        this.inputText = '';
+        AppState.I.bump();
+        e.stopPropagation();
+      }
+    })
   }
 }

@@ -239,5 +239,22 @@ struct Index {
         this.updateClass(w >= 600, w >= 840);
       }
     })
+    // B5 (R-5): Ctrl+K / ⌘K on a hardware keyboard opens the chat palette in
+    // the sidebar, as on Android/desktop. The sidebar watches almaPaletteTick.
+    .onKeyEvent((e: KeyEvent) => {
+      if (e.type !== KeyType.Down || e.keyCode !== 2027) {
+        return;
+      }
+      let mod = false;
+      if (e.getModifierKeyState !== undefined) {
+        mod = e.getModifierKeyState(['Ctrl']) || e.getModifierKeyState(['Meta']);
+      }
+      if (!mod) {
+        return;
+      }
+      const cur = AppStorage.get<number>('almaPaletteTick');
+      AppStorage.setOrCreate('almaPaletteTick', (cur !== undefined ? cur : 0) + 1);
+      e.stopPropagation();
+    })
   }
 }

@@ -17,6 +17,8 @@ export struct Sidebar {
   onOpenTrash: () => void = () => {};
   @StorageProp('almaRev') rev: number = 0;
   @StorageProp('almaThemeTick') themeTick: number = 0;
+  // R-5: Ctrl+K / ⌘K on a hardware keyboard — Index bumps this tick.
+  @StorageProp('almaPaletteTick') @Watch('onPaletteTick') paletteTick: number = 0;
   @State query: string = '';
   @State actionId: string = '';
   @State renameId: string = '';
@@ -88,6 +90,12 @@ export struct Sidebar {
     this.paletteOpen = false;
     this.paletteQuery = '';
     this.paletteSel = 0;
+  }
+
+  onPaletteTick(): void {
+    if (!this.paletteOpen) {
+      this.openPalette();
+    }
   }
 
   private pickPalette(item: PaletteItem): void {
