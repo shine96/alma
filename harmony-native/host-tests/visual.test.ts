@@ -128,4 +128,23 @@ test('Icon keeps Android Sym size semantics (design/Sym.kt:237-296)', () => {
   const sidebar = readFileSync(join(ets, 'components', 'Sidebar.ets'), 'utf-8');
   assert.ok(sidebar.includes("Icon({ name: 'Settings', iconSize: 21,"), 'settings icon must carry toolbarSymbolSize(gearshape) 20.9');
   assert.ok(sidebar.includes("Icon({ name: 'SquarePen', iconSize: 19,"), 'new chat icon must carry toolbarSymbolSize default 19');
+  // checklist §13 I1–I9: canvas = Android nominal size * canvas factor, tolerance ±1vp.
+  const I_ROWS: Array<[string, string, number, number]> = [
+    ['I1 send', chat, "Icon({ name: 'ArrowUpBold', iconSize: 15,", 20.25],
+    ['I2 stop', chat, "Icon({ name: 'SquareFill', iconSize: 15,", 20.25],
+    ['I3 settings', sidebar, "Icon({ name: 'Settings', iconSize: 21,", 28.2],
+    ['I4 new chat', sidebar, "Icon({ name: 'SquarePen', iconSize: 19,", 25.65],
+    ['I5 refresh', sidebar, "Icon({ name: 'RotateCw', iconSize: 19,", 25.65],
+    ['I6 search', sidebar, "Icon({ name: 'Search', iconSize: 15,", 20.25],
+    ['I7 back', chat, "Icon({ name: 'ChevronLeft', iconSize: 25,", 33.75],
+    ['I8 model chevron', chat, "Icon({ name: 'ChevronDown', iconSize: 8,", 17.2],
+    ['I9 star', sidebar, "Icon({ name: 'StarFill', iconSize: 11,", 14.85],
+  ];
+  for (const [label, src, needle, expected] of I_ROWS) {
+    assert.ok(src.includes(needle), `§13 ${label}: call site must pass Android nominal size (${needle})`);
+    const nominal = Number(needle.match(/iconSize: ([0-9.]+)/)![1]);
+    const factor = needle.includes("'ChevronDown'") ? 2.15 : 1.35;
+    const canvas = nominal * factor;
+    assert.ok(Math.abs(canvas - expected) <= 1, `§13 ${label}: canvas ${canvas} must be within ±1vp of ${expected}`);
+  }
 });

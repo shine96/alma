@@ -644,7 +644,7 @@ export struct ChatView {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: 150 })
-        Icon({ name: 'ChevronDown', iconSize: 11, tint: paletteFor(isDarkNow()).textTertiary })
+        Icon({ name: 'ChevronDown', iconSize: 8, tint: paletteFor(isDarkNow()).textTertiary })
       }
       .padding({ left: 10, right: 10, top: 6, bottom: 6 })
       .backgroundColor(paletteFor(isDarkNow()).surfaceAlt)

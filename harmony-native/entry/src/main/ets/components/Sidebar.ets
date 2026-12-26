@@ -355,7 +355,7 @@ export struct Sidebar {
           Icon({ name: 'Search', iconSize: 15, tint: paletteFor(isDarkNow()).textSecondary })
             .padding(6)
             .onClick(() => this.openPalette())
-          Icon({ name: 'RotateCw', iconSize: 18, tint: paletteFor(isDarkNow()).textSecondary })
+          Icon({ name: 'RotateCw', iconSize: 19, tint: paletteFor(isDarkNow()).textSecondary })
             .padding(8)
             .onClick(() => {
               AppState.I.refreshAll();
