@@ -707,7 +707,8 @@ export struct ChatView {
       }
       Row({ space: 8 }) {
         TextArea({ text: this.inputText, placeholder: 'Message Alma' })
-          .fontSize(15)
+          // ComposerView.kt:1574: the field and its placeholder set IosFont.message (body 17sp).
+          .fontSize(17)
           .fontColor(paletteFor(isDarkNow()).text)
           .placeholderColor(paletteFor(isDarkNow()).textTertiary)
           .backgroundColor(paletteFor(isDarkNow()).inputBg)

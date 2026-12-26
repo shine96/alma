@@ -336,7 +336,7 @@ export struct Sidebar {
             .margin({ left: 2 })
           Blank()
           Icon({
-            name: this.state().threadSort === 'pinned' ? 'StarFill' : 'ArrowUpDown',
+            name: this.state().threadSort === 'pinned' ? 'Star' : 'Clock',
             iconSize: 15,
             tint: this.state().threadSort === 'pinned' ? paletteFor(isDarkNow()).accent : paletteFor(isDarkNow()).textSecondary
           })
