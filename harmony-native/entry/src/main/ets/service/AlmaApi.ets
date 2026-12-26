@@ -2,7 +2,7 @@
 // android-native networking/AlmaApi.kt (threads, messages, models, settings,
 // workspaces, trash).
 
-import { JObj, arrAt, asObj, boolAt, numAt, objArrAt, objAt, parseObj, strAt, strOr } from '../common/Json';
+import { JObj, arrAt, asObj, boolAt, numAt, objArrAt, objAt, parseJson, parseObj, strAt, strOr } from '../common/Json';
 import {
   AppSettings, ChatMessage, ChatThread, ModelInfo, ThreadListing, ThreadPage, Workspace,
   listingFrom, listingWith, messageFrom, modelFrom, settingsFrom, threadFrom, workspaceFrom
@@ -110,18 +110,22 @@ export class AlmaApi {
     }
     this.check(r);
     const etag = this.etagOf(r);
-    const body: Object | null = parseObj(r.body);
+    // The server answers with a top-level JSON array here (and a delta object
+    // only when revalidating against a held ETag), so parse the raw JSON rather
+    // than insisting on an object (QA-BUG-003).
+    const body: Object | null = parseJson(r.body);
     let next: ThreadListing | null = null;
     if (body === null) {
       next = null;
     } else if (Array.isArray(body)) {
       next = listingFrom(body, etag);
     } else if (held !== null) {
-      next = listingWith(held, body as JObj, etag);
+      const delta = asObj(body);
+      next = delta === null ? null : listingWith(held, delta, etag);
     }
     if (next === null) {
       const full = this.check(await this.backend.get('/api/threads?fields=list', {}));
-      next = listingFrom(parseObj(full.body), this.etagOf(full));
+      next = listingFrom(parseJson(full.body), this.etagOf(full));
     }
     if (next === null) {
       throw new ApiError(r.status, 'Bad thread list payload');
@@ -217,7 +221,8 @@ export class AlmaApi {
 
   async workspaces(): Promise<Workspace[]> {
     const r = this.check(await this.backend.get('/api/workspaces?includeWorktrees=true', {}));
-    const body: Object | null = parseObj(r.body);
+    // Top-level JSON array (QA-BUG-003).
+    const body: Object | null = parseJson(r.body);
     const out: Workspace[] = [];
     if (body !== null && Array.isArray(body)) {
       const rows = body as Object[];
