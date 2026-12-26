@@ -529,7 +529,7 @@ export class ThreadModel {
         const early = this.earlyDeltas.get(m.id);
         if (early !== undefined) {
           this.earlyDeltas.delete(m.id);
-          acc.adopt(early, m);
+          acc.apply(early);
         }
         this.accumulators.set(m.id, acc);
         this.replaceMessage(acc.message);

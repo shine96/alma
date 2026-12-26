@@ -1,0 +1,12 @@
+{
+  "name": "alma-harmony-host-tests",
+  "private": true,
+  "description": "Host-side unit tests for harmony-native pure logic (ThreadLedger, DeltaAccumulator, RowKeys, PairingLink). Runs on Node with esbuild bundling the real .ets files; @kit.* modules are stubbed.",
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

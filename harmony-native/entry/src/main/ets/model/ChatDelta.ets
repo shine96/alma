@@ -428,21 +428,11 @@ export class DeltaAccumulator {
     return false;
   }
 
-  /** A streaming row whose message_added never came; its buffered deltas wait behind a gap. */
+  /** A streaming row whose message_added never came: the fetched row becomes the
+   * base and the deltas buffered for it are applied on top (in seq order). */
   adopt(early: MessageDelta[], row: ChatMessage): void {
-    const wm = watermarkOf(row);
-    if (wm.hasSeq || wm.epoch !== null) {
-      this.reconcile(row, true);
-      this.apply(early);
-      return;
-    }
-    for (let i = 0; i < early.length; i++) {
-      const d = early[i];
-      if (!isOutOfBand(d) && !this.pending.has(d.seq) && this.pending.size < MAX_PENDING_DELTAS) {
-        this.pending.set(d.seq, d);
-      }
-    }
     this.reconcile(row, true);
+    this.apply(early);
   }
 
   private mergeMetadataAndTools(snapshot: ChatMessage, appendTrailing: boolean): void {

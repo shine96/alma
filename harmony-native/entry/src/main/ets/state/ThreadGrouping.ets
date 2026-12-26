@@ -64,7 +64,8 @@ export function buildSections(threads: ChatThread[], workspaces: Workspace[], pr
     }
     const wid = t.workspaceId;
     if (wid !== null && wid.length > 0 && byId.has(wid)) {
-      if (projectFilter !== null && projectFilter !== '' && projectFilter !== wid) {
+      // '' means the loose "Chats" view only: project threads are left out there.
+      if (projectFilter !== null && projectFilter !== wid) {
         continue;
       }
       const list = perProject.get(wid);

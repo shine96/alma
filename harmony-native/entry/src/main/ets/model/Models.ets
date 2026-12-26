@@ -283,11 +283,19 @@ export function listingWith(base: ThreadListing, delta: JObj, etag: string | nul
   let r = 0;
   const put = (): boolean => {
     while (r < rows.length) {
-      const row = asObj(rows[r]);
-      if (row === null || numAt(row, '0') !== out.length) {
+      const rowVal: Object = rows[r];
+      if (!Array.isArray(rowVal)) {
+        return false;
+      }
+      const row = rowVal as Object[];
+      if (row.length < 2) {
+        return false;
+      }
+      const at: Object = row[0];
+      if (typeof at !== 'number' || (at as number) !== out.length) {
         break;
       }
-      const t = threadFrom(asObj(row['1']));
+      const t = threadFrom(asObj(row[1]));
       if (t === null) {
         return false;
       }

@@ -38,6 +38,7 @@ harmony-native/
 │           │   └── ThreadGrouping.ets          侧边栏分组/筛选
 │           ├── common/                         Json、Util、Markdown 解析
 │           └── theme/Theme.ets                 亮 / 暗色 token
+├── host-tests/                 宿主机单测（Node + esbuild，直接跑真实的 .ets 逻辑；@kit.* 用 stubs 替代）
 └── hvigor/hvigor-config.json5
 ```
 
@@ -53,6 +54,21 @@ cd harmony-native
 ```
 
 DevEco 6.1.1 的 SDK 是 API 24，`compatibleSdkVersion` 仍是 `6.0.0(20)`：hvigor 接受这个组合，编译期做 API 20 兼容性检查。
+
+### 宿主机单测（逻辑层）
+
+`ThreadLedger` / `DeltaAccumulator` / `RowKeys` / `PairingLink` / 列表分组这些纯逻辑不依赖设备，
+在 `host-tests/` 里用 Node（≥20）+ esbuild 直接运行**仓库里的 `.ets` 源码**（`@kit.*` 映射到 `host-tests/stubs/`）：
+
+```bash
+cd harmony-native/host-tests
+npm install
+npm test        # 等价于 node run.mjs：esbuild 打包 → node --test
+```
+
+当前 50 个用例全绿：ThreadLedger 快照合并 / tombstone / live-write 栅栏 / optimisticId / slotId / FetchRace / LiveOrder、
+DeltaAccumulator（seq 乱序、streamEpoch、part_add/part_update/tool_*、reconcile 不回退）、RowKeys 发送身份、
+PairingLink 明文/加密/非法链接、`normalizeServerUrl`、`listingWith` 列表增量、`threadFrom` / `modelFrom` / 分组筛选。
 
 ### 安装到真机
 
@@ -105,10 +121,11 @@ failed to install bundle. code:9568320 error: no signature file.
 - **设置里的电脑端配置**：Providers / Coding Agents / Voice input / Features / App icon / Desktop update / Notifications / MCP / Skills 管理页。
 - **系统集成**：推送（Push）、分享接收（ShareTarget）、快捷方式、通知、后台保活、前景服务、应用内更新。
 - **渲染长尾**：表格、Mermaid、LaTeX、外链点击、代码高亮配色。
-- **测试**：Android 有 284 个 JVM 测试（ThreadLedger/DeltaAccumulator/RowKeys 等）；HarmonyOS 侧目前只有编译与静态检查，单元测试（Hypium）与设备走查待签名就绪后补。
+- **测试**：逻辑层已有 50 个宿主机等价用例（`host-tests/`）；Hypium 设备端/集成测试、真机走查待签名就绪后补。
 
 ## 验证记录
 
 - 2026-12-26：`hvigorw assembleHap` 通过（BUILD SUCCESSFUL，HAP 约 1.0 MB，仅剩 "Function may throw exceptions" 类告警）。
+- 2026-12-26：`host-tests` 50/50 通过。单测在编写过程中抓到并修掉 2 个真实 bug：`ThreadListing.with` 把 `rows` 的 `[index, thread]` 元组当对象解析导致列表增量永不生效；`buildSections` 在「仅 Chats」筛选下仍混入项目会话。
 - 2026-12-26：真机 `hdc list targets` → MLR-AL00（HarmonyOS 7.0.0.130，API 26）。未签名 HAP 安装报 `code:9568320 error: no signature file`，停在签名一步；`com.jiyu.alma` 需要 DevEco 自动签名材料（或在真机上走一次 IDE 自动签名）。
 - 尚未完成的运行期验证：真机/模拟器上的首启、连接电脑、流式对话实测（等签名就绪）。
