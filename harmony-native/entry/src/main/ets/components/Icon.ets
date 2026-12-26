@@ -4,8 +4,9 @@
 //   - Android draws these with Compose ImageVector (24x24 viewport, 1.55 stroke,
 //     round caps/joins). HarmonyOS has no built-in equivalent of that set, and
 //     SymbolGlyph (HarmonyOS symbols) looks different.
-//   - The 24-unit viewport is kept and the whole glyph is scaled by transform, so
-//     stroke widths scale with the icon exactly like Android's dp sizing does.
+//   - The 24-unit viewport is kept and mapped onto the glyph box in one step
+//     with Shape.viewPort, so geometry and stroke widths scale together exactly
+//     like Android's dp sizing does.
 //   - Size semantics match Android's Sym(name, size): the glyph is drawn at
 //     size * SYM_CANVAS (1.35, circle glyphs 1.15, chevron.up/down 2.15) inside a
 //     box of size * SYM_BOX (1.25) — see design/Sym.kt:237-296. Passing the same
@@ -95,14 +96,23 @@ export struct Icon {
     return l.kind === 3 ? l.alpha : 1;
   }
 
+  /** Layout footprint: never smaller than the glyph, or the parent constraint shrinks it. */
+  private layoutSize(): number {
+    const box: number = this.boxSize();
+    const glyph: number = this.glyphSize();
+    return glyph > box ? glyph : box;
+  }
+
   build() {
     Stack() {
-      Stack() {
+      // Shape.viewPort maps the 24-unit glyph space onto the glyphSize square in one
+      // step (geometry and stroke widths scale together). The earlier
+      // 24vp-Stack + transform-scale approach was clamped by the parent constraint
+      // whenever glyphSize < 24, which made send/stop/search/chevron/star stay small.
+      Shape() {
         ForEach(this.layers(), (l: SymLayer, i: number) => {
           Path()
             .commands(l.d)
-            .width(SYM_VIEWPORT)
-            .height(SYM_VIEWPORT)
             .stroke(this.strokeOf(l))
             .strokeOpacity(this.strokeOpacityOf(l))
             .strokeWidth(this.strokeWidthOf(l))
@@ -113,17 +123,12 @@ export struct Icon {
             .antiAlias(true)
         }, (l: SymLayer, i: number) => this.layerKey(l, i))
       }
-      .width(SYM_VIEWPORT)
-      .height(SYM_VIEWPORT)
-      .scale({
-        x: this.glyphSize() / SYM_VIEWPORT,
-        y: this.glyphSize() / SYM_VIEWPORT,
-        centerX: '50%',
-        centerY: '50%'
-      })
+      .viewPort({ x: 0, y: 0, width: SYM_VIEWPORT, height: SYM_VIEWPORT })
+      .width(this.glyphSize())
+      .height(this.glyphSize())
     }
-    .width(this.boxSize())
-    .height(this.boxSize())
+    .width(this.layoutSize())
+    .height(this.layoutSize())
     .alignContent(Alignment.Center)
   }
 }

@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 
 @Component
 export struct ConnectView {
-  @StorageLink('almaRev') rev: number = 0;
+  @StorageLink('almaRev') @Watch('onRev') rev: number = 0;
   @StorageProp('almaThemeTick') themeTick: number = 0;
   @State address: string = '';
   @State message: string = '';
@@ -17,6 +17,8 @@ export struct ConnectView {
   @State showPaste: boolean = false;
   @State pastedLink: string = '';
   private autoTried: boolean = false;
+  /** G1-1: whether the address box already took the last computer's url. */
+  private prefilled: boolean = false;
 
   // QA-BUG-002: ArkUI V1 registers a re-render dependency only when a state
   // variable is read inside the build closure of the element being rendered.
@@ -43,7 +45,38 @@ export struct ConnectView {
   }
 
   aboutToAppear(): void {
+    this.prefillAddress();
     this.takePendingLink();
+  }
+
+  onRev(): void {
+    // G1-1: AppState.init() reads the saved servers asynchronously, so the
+    // first paint usually happens before they are in memory. Once a bump
+    // lands, fill the address box with the last connected computer's url.
+    this.prefillAddress();
+  }
+
+  /**
+   * G1-1 (parity spec §六): the address box must not start empty when a
+   * computer was paired before — prefilled with the active server's url, or
+   * the first saved one, so Connect works without retyping. Never overrides
+   * what the user typed or a scanned/pasted pairing link.
+   */
+  private prefillAddress(): void {
+    if (this.prefilled || this.address.length > 0 || this.autoTried) {
+      return;
+    }
+    const active = AppState.I.activeServer();
+    if (active !== null) {
+      this.address = active.url;
+      this.prefilled = true;
+      return;
+    }
+    const list = AppState.I.servers;
+    if (list.length > 0) {
+      this.address = list[0].url;
+      this.prefilled = true;
+    }
   }
 
   private takePendingLink(): void {
@@ -76,7 +109,9 @@ export struct ConnectView {
     this.message = '';
     const err = await AppState.I.addServerFromInput(raw);
     this.busy = false;
-    if (err.length > 0) {
+    // AppState already shows its own failures through connError/statusLine();
+    // repeating the identical string here would print the same red line twice.
+    if (err.length > 0 && err !== this.connError()) {
       this.message = err;
     }
   }

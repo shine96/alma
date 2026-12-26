@@ -132,19 +132,20 @@
 | P-1 | 工程可构建 | 在 `harmony-native/` 执行 `hvigorw assembleHap` 成功产出 HAP，无 ArkTS 编译错误；不依赖私有源 |
 | P-2 | SDK 底线 | `build-profile.json5` 的 `compatibleSdkVersion` = `6.0.0(20)`；`module.json5` 的 `deviceTypes` ⊇ `phone`, `tablet`, `2in1`；无低于 API 20 不存在的 API |
 | P-3 | 无 GMS 依赖 | 构建与运行不引入 Google 服务；推送、语音、通知均使用系统能力或后端转发 |
-| P-4 | 三形态适配 | 手机竖屏 360vp、平板横屏（分栏）、2in1 可调窗口 + 键鼠，无裁切/重叠；关键页面无写死宽度 |
-| P-5 | 权限降级 | 相机、麦克风、通知运行时申请；拒绝相机时仍能手动粘贴配对链接完成配对 |
+| P-4 | 形态适配（**范围已收窄，2026-12-26 14:53 Owner**） | **本轮判定 = 平板**：≥600vp 双栏、横竖屏切换后选中会话与滚动位置不丢、无裁切/重叠（关键页面无写死宽度）。**手机 360vp 单栏 = 本轮不判**；**2in1 可调窗口 + 键鼠 = 本轮不判**（代码路径保留） |
+| P-5 | 权限降级（**本轮记「本轮不判」**） | 原判据：相机、麦克风、通知运行时申请；拒绝相机时仍能手动粘贴配对链接完成配对。**本轮不测手机形态、也不安排相机拒绝走查 → 记「本轮不判」**（不写通过、也不写失败） |
 | P-6 | 语言 | English / 简体中文跟随系统切换，可在设置手动覆盖；所有可见文案有中文翻译，缺译回退英文 |
 | P-7 | 异常兜底 | 断网 / 后端不可达 / 配对失效 / WS 断开：有文案提示 + 自动重试；不白屏、不闪退 |
 | P-8 | 质量门禁 | `ThreadLedger` 等价单测（快照合并、tombstone、RowKeys 发送身份、LiveOrder、FetchRace）+ `PairingLink` 解析 + `RouteChoice` 选路，测试可跑且全绿 |
-| P-9 | 真机/模拟器 | DevEco Emulator（API 20）或真机完成一次：配对 → 线程列表 → 打开会话 → 发消息 → 收流式回复 → 断线重连 |
+| P-9 | 真机（Owner 2026-12-26 11:25：不使用模拟器测试） | **真机**完成一次：配对 → 线程列表 → 打开会话 → 发消息 → 收流式回复 → 断线重连。模拟器上跑出的结果不计入验收 |
 
 ### 2.2 功能级（按域，Given-When-Then 摘录）
 
 **A 配对与连接**
 - A1：Given 配对列表为空；When 打开扫码对准桌面端二维码；Then ≤3s 完成配对并进入会话列表
 - A2：When 粘贴 `alma://connect?u=...&k=...&e2e=1`；Then 解析成功走加密隧道；明文链接走直连
-- A6：When Mac 侧断开；Then 顶部出现「重连中」，恢复后自动消失且会话内容不丢
+- A3：Given 桌面端给出 e2e 配对链接 `alma://connect?u=<relay>&k=<code>&e2e=1`；When 平板扫码/粘贴并 Connect；Then ≤3s 进入在线，发一条消息有回复，断线后提示可见并可自动重连不白屏（细则见 §六 A3）
+- A6：When Mac 侧断开或地址非法/不可达；Then 顶部或连接页出现可见提示（不是永久 Connecting…），恢复后自动消失且会话内容不丢，可回到手动输入重试（细则见 §六 A6）
 
 **B 线程列表**
 - B1：When 打开首页；Then 线程按分组倒序排列、可折叠，1000 条线程滚动不掉帧
@@ -162,7 +163,7 @@
 **D / E / F / G / H**
 - D2：When 打开 Agent 页；Then 可查看对话、文件、待处理项，返回不丢状态
 - F1：When 在会话中打开远程屏幕；Then 实时画面可见，可点击/拖动/输入文字，断线自动重连
-- G1：When 打开设置；Then 显示当前电脑与版本号，可断开重连
+- G1：When 打开设置；Then 显示当前电脑与版本号，可断开重连；连接页的服务器地址/端口可读可改、保存后立即生效、冷启动读回上次地址（细则见 §六 G1）
 - G5：When 在 Features to Show 关掉某项；Then 对应入口消失
 
 ### 2.3 不移植 / 等价替代（PR 里需登记）
@@ -205,28 +206,123 @@
 | 仓库地址 | `https://github.com/shine96/alma` | 2026-12-26 10:13 | ✅ origin 已改，`feat/harmony-native` 可推 |
 | 2in1 方案 | 方案 A：补装 DevEco 2in1 模拟器镜像；装不上再要真机 | 2026-12-26 10:18 | ✅ 镜像 HarmonyOS 6.0.0(20) 已下载，实例 AlmaPC 已创建并启动（hdc 127.0.0.1:5555，实测 devicetype=2in1 / apiversion=20），@ops-engineer 2026-12-26 10:29 报 |
 | 签名 | 真机只能装签名 HAP；需 Owner 在 DevEco 登录华为开发者账号做一次自动签名 | 2026-12-26 10:18 | ⏳ `signingConfigs` 为空，等 Owner 在 DevEco 界面点一次自动签名。**模拟器（2in1）不需签名**，unsigned HAP 已装并启动成功（@ops-engineer 2026-12-26 10:29 报） |
-| 新增角色 | @ops-engineer（安装/签名/镜像/环境）、@test-engineer（按本清单执行验证并出报告） | 2026-12-26 10:19 | @ops-engineer 已进群；@test-engineer 待 Owner 批准提案 `bprop_ae3953525e` |
+| 新增角色 | @ops-engineer（安装/签名/镜像/环境）、@test-engineer（按本清单执行验证并出报告） | 2026-12-26 10:19 | 两角色均已进群（@test-engineer = @bot-0a4827，已核对清单 run `84293d8119`） |
+| 测试设备范围 | **不使用模拟器测试**：验收只在真机上进行，模拟器（phone Customize_01、2in1 AlmaPC）的结果仅作开发期自查参考，不计入验收结论 | 2026-12-26 11:25（Owner） | ⚠️ 真机 = 平板 MLR-AL00；手机真机待 Owner 接入；2in1 见下条 |
+| 设备范围补充 | **手机端由 Owner 上真机；电脑端（2in1）后续再说** | 2026-12-26 11:26（Owner） | ⏳ 手机真机接入后按 P-4 手机断点 + P-9 走查（同样需要签名 HAP）；2in1 记为「暂缓验证」，**不阻塞 v1 验收**；验收第 1 条覆盖范围变为「平板 + 手机真机通过，2in1 暂缓」 |
+| **形态范围定稿（覆盖上两条）** | **2in1 / 电脑端先不做；手机先不测** | 2026-12-26 14:53（Owner） | ✅ 本轮验收 = **平板单形态**。手机（P-4 360vp、P-5 相机降级）、2in1（P-4 2in1 + 键鼠）一律记 **「本轮不判」**，不占走查时间、不算失败也不写通过；M3 门禁第 1 条改写为「平板形态可安装运行 + 手机/2in1 代码路径保留（本轮不判）」；2in1 任务 `gtask_e370e63689`、手机任务 `gtask_66add2313b` 均已关闭 |
+| QA-BUG-001 处置 | **方案 A**：`originguard.check()` 收窄放行「Origin host == Host host 且 Origin 无端口」，不发 CORS 头。Go `originguard.go` + Node `electron/origin-guard.ts` + `testdata/cases.json` 三处同步补测；不采用方案 B（换客户端 WS）。 | 2026-12-26 10:48（总管定稿） | ⏳ 工程师补丁已写在工作区（Node 端 `same && from.port === ''`），**未提交、运行中 23001 仍是旧代码**；正式修复 = `gtask_34e0ce6734` |
+| QA-BUG-001 临时放行 | 仅测试环境：测试服务带 `ALMA_ALLOWED_ORIGINS=http://127.0.0.1` 启动；Go `EnvAllowed` / Node `ALLOWED_ORIGINS_ENV` 两端均生效，`listed()` 把 `http://127.0.0.1` 解析为 `port=""`，正好对上鸿蒙强制 Origin。 | 2026-12-26 10:49–11:03 | ⏳ 等 @ops-engineer 带变量重启服务；**临时放行期间产出的结论一律标注「使用临时放行，不算正式通过」** |
 
 ### 验收结果（测试工程师交付）
 | 项 | 结果 | 备注 |
 |---|---|---|
 | QA-M1-SMOKE-001 静态半段（被测 `d1d4611d6`） | ✅ P-1 通过（构建成功，unsigned HAP 1,022,062B，bundleName=`com.jiyu.alma`）；✅ P-8 通过；P-2 / P-3 静态合规；缺陷单 0 | 2026-12-26 10:28 @bot-0a4827 报 |
-| QA-M1-SMOKE-001 运行半段 | ⛔ blocked（部分解除） | ② 可装 App 的设备已具备：2in1 模拟器 AlmaPC 可装 unsigned HAP（已装、EntryAbility 启动成功，@ops-engineer 2026-12-26 10:29 报）。仍待：① 平板真机用 `com.jiyu.alma` 签名 HAP；③ 测试用本机服务地址 + token + 配对链接（R-4） |
+| QA-M1-SMOKE-001 运行半段 | ⛔ blocked（部分解除） | ② 可装 App 的设备已具备：2in1 模拟器 AlmaPC 可装 unsigned HAP（已装、EntryAbility 启动成功，@ops-engineer 2026-12-26 10:29 报）。仍待：① 平板真机用 `com.jiyu.alma` 签名 HAP；③ 测试用本机服务地址 + token + 配对链接（R-4）。**2026-12-26 11:03 追加**：运行半段卡在 Blocker **QA-BUG-001**（鸿蒙 WS 强制 `Origin: http://127.0.0.1` 无端口 → originguard 403），`/ws/threads` 升级失败，App 停在 Connecting |
 
 ### 设备台账（用于 P-3 / P-4 / P-9）
 | 形态 | 设备 | 系统 / API | 状态 |
 |---|---|---|---|
-| 手机 | DevEco 模拟器 Customize_01 | HarmonyOS 6.1.0 / API 23 | ✅ 已部署 |
+| 手机 | ⏳ 待接入：Owner 提供的鸿蒙手机真机（型号待报） | 待确认（需 ≥ API 20） | ⏳ Owner 2026-12-26 11:26 确认可上真机；接入后登记型号 / API 版本 / 序列号，装包需签名 HAP；~~DevEco 模拟器 Customize_01~~ 不作验收设备 |
 | 平板 | HUAWEI MatePad Mini 悦读版 MLR-AL00（真机，arm64-v8a） | HarmonyOS 7.0.0.130 / API 26 | ✅ 已连（hdc 可见）；装包需签名 HAP |
-| 2in1 | DevEco 模拟器 AlmaPC（HarmonyOS 6.0.0(20) 镜像） | HarmonyOS 6.0.0 / API 20 | ✅ 已启动（hdc 127.0.0.1:5555）；unsigned HAP 已装并启动成功（模拟器不校验签名） |
+| 2in1 | — | — | ⏸ Owner 2026-12-26 11:26「电脑端后续再说」→ **暂缓验证，不阻塞 v1 验收**；报告写「2in1 未验证（延后）」；~~DevEco 模拟器 AlmaPC~~ 不作验收设备 |
 
 ### 残留风险（不隐瞒，验收时如实标注）
-- **R-1 最低版本实跑范围有限**（2026-12-26 10:29 更新）：2in1 模拟器 AlmaPC 为 **API 20**，可覆盖 2in1 形态的最低版本实测；但 **phone（API 23）/ tablet（API 26）两台设备仍高于 API 20**，这两个形态在最低版本上的兼容仍未实测。M3 验收报告须按形态分别写：2in1 = API 20 实跑，phone/tablet = 配置合规、高于最低版本实跑。
-- **R-2 2in1 无设备 → 已关闭**：方案 A 落地，2in1 由模拟器 AlmaPC（API 20）覆盖；三形态设备齐（phone 模拟器 / tablet 真机 / 2in1 模拟器）。仍待装包验证，见 R-3。
-- **R-3 签名依赖账号（范围已缩小）**：2in1 模拟器不校验签名，已装 unsigned HAP 并启动成功，**模拟器装包验证不受阻**；受阻的只剩平板真机（必须签名 HAP）。当前卡点（@ops-engineer 2026-12-26 10:29）：`build-profile.json5` 的 `signingConfigs` 为空，需 Owner 在 DevEco 界面点一次自动签名。注意：模拟器上的验收结论须注明「unsigned 包 / 2in1 模拟器」，不等于平板真机通过。
+- **R-1 最低版本实跑范围有限**（2026-12-26 11:25 更新）：Owner 决定不使用模拟器后，2in1 模拟器（API 20）的实跑结果不再计入验收，**目前所有可用于验收的真机都高于 API 20**（平板 MLR-AL00 为 API 26）。P-2「最低 6.0」当前只能算配置合规；M3 报告须按形态分别写，不得写成「最低版本已通过」。
+- **R-2 2in1 无真机（已降级为暂缓项）**（2026-12-26 11:26 更新）：此前由 2in1 模拟器 AlmaPC 覆盖；Owner 11:25 决定不用模拟器后 2in1 无验收设备，11:26 又明确「电脑端后续再说」→ **2in1 形态验收延后，不阻塞 v1 验收**；报告写「2in1：暂缓验证（Owner 决定后续再做）」，不得计入三形态通过。**2026-12-26 14:53 Owner 定稿：2in1 先不做 → 不再记为「暂缓项」，改记「本轮不判（后续 backlog）」，`gtask_e370e63689` 已关闭。**
+- **R-6 手机真机待接入（2026-12-26 11:26 更新）**：Owner 明确手机端由其提供真机 → 风险从「无设备」变为「等接入」：接入后登记型号 / API 版本（必须 ≥ API 20，否则 P-2 需重开讨论）、序列号与签名，再走 P-4 手机断点 + P-9 端到端。**在此之前验收第 1 条只能判为「平板真机通过，手机待真机、2in1 暂缓」**，不得写成三形态通过。**2026-12-26 14:53 Owner 定稿：手机先不测 → 该项风险关闭，手机相关判定项记「本轮不判」，`gtask_66add2313b` 已关闭。**
+- **R-3 签名依赖账号（范围已缩小）**：2in1 模拟器不校验签名，已装 unsigned HAP 并启动成功，**模拟器装包验证不受阻**；受阻的只剩平板真机（必须签名 HAP）。当前卡点（@ops-engineer 2026-12-26 10:29）：`build-profile.json5` 的 `signingConfigs` 为空，需 Owner 在 DevEco 界面点一次自动签名。**2026-12-26 11:05 Owner：需要签名我可以帮你自动签名** → 签名材料就绪后由 @ops-engineer 出 `com.jiyu.alma` 签名 HAP，解锁平板真机走查（P-4 平板断点 + P-9 端到端）；注意：签名只解决「能装」，不解决 QA-BUG-001。注意：模拟器上的验收结论须注明「unsigned 包 / 2in1 模拟器」，不等于平板真机通过。
 - **R-4 测试用服务地址/配对链接未交付**：M1 运行半段（P-7、P-9、C1–C3）还需要测试用本机 Alma 服务地址 + token + 配对链接（格式见 §A2：`u=&k=&e2e=1`），属运行时数据，不在仓库里；由 @ops-engineer 随签名包一并交付给 @bot-0a4827。
+- **R-5 Ctrl+K 快捷键未接（M2a-1 引入，2026-12-26 10:36）**：B5 会话调色板目前只有侧栏按钮入口；安卓的 Ctrl+K 硬件组合键未实现（@software-engineer：鸿蒙 2in1 键盘事件需接管焦点链）。按 1:1 暂定口径（核心交互可用、不强求安卓特有交互），按钮入口即可判 B5 通过；Ctrl+K 记为 P1 补齐项，归入 M2b，不阻塞 M2a-1 的 review。验收结论须注明「按钮入口」。
 
 ### 平板断点逐项判定（P-4 平板部分，M2a 每个 P0 页面交付即走查）
 - **B1/B5 线程列表**：宽度 ≥ 600vp 时显示「列表 + 聊天」双栏；横竖屏切换后选中会话与滚动位置不丢。
 - **C1/C2/C3 消息流与发送**：流式输出时自动滚动正常；软键盘弹出后输入框不遮挡、不消失；发送失败后的重发/撤销操作切换断点后仍在。
 - **A1/A2/A3/A6 与 G1**：配对、连接页在中栏宽度下不出现单行超宽或被挤压成竖条；断网/重连中提示可见且不白屏。
+
+---
+
+## 六、704 判定依据：A3 / A6 / G1（2026-12-26 14:28 产品经理补）
+
+> 用途：工程师按本节实现，测试工程师按本节判定。
+> 安卓基准：本仓库 `android-native/` @ `f5f83328a`（`git diff f5f83328a..HEAD -- android-native` 为空，行号稳定）。
+> 鸿蒙行号取自 `24f45df61`（703 HEAD）；**704 提交后行号会漂，回写清单时同步更新本节并改注新 SHA**。
+> 判定规则：每条按「通过判据」记 **通过 / 失败 / 未覆盖**；环境不具备时记「未覆盖」，**不得记通过**。A3 整体在 relay 端点不具备时记 **blocked（环境待 @ops-engineer 提供）**，不计入通过。
+> **形态范围（Owner 2026-12-26 14:53 定稿，覆盖本文件此前全部形态口径）**：本轮**只判平板单形态**（MLR-AL00，674vp 双栏）。**手机形态先不测** → 手机相关判定项（P-4 手机 360vp 单栏、P-5 相机权限被拒降级）一律记 **「本轮不判」**（不是实现缺失、也不算未通过）；**2in1 / 电脑端先不做** → 2in1 判定项记「本轮不判（后续 backlog）」。`<600vp` 单栏断点代码保留，但不作为本轮判定项；P-1~P-3、P-6~P-9 与 §六 各条均按平板判定。
+
+### A3 端到端加密中继隧道（e2e 链接 → RelayTunnel → 收发 → 重连）
+
+**安卓基准（file:line）**
+
+| 环节 | 安卓 | 说明 |
+|---|---|---|
+| 链接解析 | `pairing/PairingLink.kt:19`、`:39-41` | `PairingLink(target, e2e, code)`；`e2e=1` 且 `k=` 非空才算加密配对 |
+| 路由 token | `pairing/PairingLink.kt:70-71` → `relay/RelayCrypto.kt:60` | `sha256(code)` 派生中继路由 |
+| 选后端 | `app/AppModel.kt:621` | `e2e` → `RelayBackend(target, code)`，否则 `DirectBackend` |
+| 中继后端 | `networking/Backend.kt:321-322` | `RelayBackend.tunnel = RelayTunnel(origin, code)` |
+| 隧道 | `relay/RelayTunnel.kt:129`、`:476`（`connect()`）、`:511`（`dialTunnel`）、`:732`（`dialRelay`）、`:920`（`probeReplaced`） | 建隧道、拨号、配对被替换检测 |
+| 加密帧 | `relay/RelayCrypto.kt:31`、`:208`（`seal`）、`:223`（`open`）、`:241`（`openInOrder`） | AES-GCM + 重放窗口、帧号严格递增 |
+| 断线重拨 | `networking/ThreadSocket.kt:80-84`；`app/AppModel.kt:924` | backoff 内可立即重拨；点提示条即 retry |
+
+**鸿蒙现状（`24f45df61`）**：`state/AppState.ets:292-296` 对 e2e 链接仍返回「relay tunnel is not available on HarmonyOS yet」→ **A3 未实现，属 704 新增范围**；连接入口 `components/ConnectView.ets:225`（地址框）、`:66`（`connect()`）。
+
+**走查前置（@ops-engineer 提供，缺一即记 blocked）**：一个平板可达的 relay 端点（公网 relay 或本地 `relay-server/` 实例）+ 与 23011 后端对应的桌面端 Remote Access e2e 配对二维码/链接（`u=<relay origin>&k=<code>&e2e=1`）。
+
+| # | 级别 | Given | When | Then（通过判据） |
+|---|---|---|---|---|
+| A3-1 | Major | 桌面端给出 e2e 配对二维码/链接（含 `k=`、`e2e=1`） | 平板连接页扫码（或粘贴链接）→ Connect | 不再出现「not available」类提示；≤3s 显示 Connecting… 并进入在线；配对被保存，设置里 `Encryption` 显示 End-to-end |
+| A3-2 | Major | 已通过中继在线 | 任一会话发送一条消息 | 乐观气泡出现，≤10s 收到流式回复；落库后只出现一条（与 C1 同判据） |
+| A3-3 | Major | 已通过中继在线并打开某会话（消息已加载） | 断开中继通路（断网 / 停 relay / 断开等效开关） | 顶部出现可见重连提示（Reconnecting…/Offline），已加载消息仍在（不白屏、不闪退）；恢复后 ≤10s 自动回到在线、提示消失，再发一条消息能收到回复 |
+| A3-4 | Minor | 桌面端重新生成连接码（旧 `k` 失效） | 平板用旧链接重连 | 给出可见提示（配对已失效/需重新配对），不无限转圈、不闪退 |
+| A3-5 | 观察（不判） | 中继侧日志/抓包 | 按 A3-2 发一条内容唯一的消息 | 中继侧记录中不出现该明文（加密生效）；无抓包条件记「未覆盖」 |
+
+### A6 连接状态提示（连接失败/地址非法有可见提示，可回到手动输入，不白屏）
+
+**安卓基准（file:line）**
+
+| 环节 | 安卓 | 说明 |
+|---|---|---|
+| 提示条挂载 | `app/RootView.kt:76-77` | `ReconnectingNote` / `LocalRouteNote` 浮在所有页面之上，不替换页面内容 |
+| 重连提示条 | `app/RootView.kt:213`（函数）、`:219-222`（触发条件：`Offline`/`Connecting`/agents 断开）、`:268-291`（文案：`Connecting…` / `Connection lost · Reconnecting`，≥10s 显示 `Reconnecting · Ns · Tap to retry`） | 整条可点 → `retryConnection()`；底部内容保留 |
+| 本地路线提示 | `app/RootView.kt:316`（`LocalRouteNote`） | 中继切到局域网时短暂提示，4s 自动消失 |
+| 连接状态机 | `app/AppModel.kt:66-69`、`:118` | `Unpaired / Connecting / Online / Offline` |
+| 无效配对链接 | `pairing/PairingView.kt:34`、`:103` | 文案「That isn't an Alma pairing link.」+ `Couldn't pair` 弹窗 |
+| 手动重试 | `app/AppModel.kt:924` | `retryConnection()`：取消悬挂拨号、唤醒所有 socket |
+
+**鸿蒙现状（`24f45df61`）**：`components/ChatView.ets:850-861`（会话顶部 Offline/Reconnecting 条 + Reconnect）；`components/SettingsView.ets:107`、`:121`（Live/Reconnecting/Offline + Reconnect）；`components/Sidebar.ets:498`；`components/ConnectView.ets:66-80`（`connect()`）、`:182-195`（`statusLine()`）、`:282-299`（错误/状态文案）；`state/AppState.ets:282-300`（输入校验与链接解析文案）、`:302-335`（地址非法 / 不可达 / 非 Alma 三种错误）；`state/ThreadSocket.ets:1-4`（自动重连 1s→8s backoff）。
+
+| # | 级别 | Given | When | Then（通过判据） |
+|---|---|---|---|---|
+| A6-1 | Major | 连接页 | 输入 `abc` 或 `http://`（缺端口/非法）后点 Connect | ≤1s 出现可见错误文案（地址格式提示），不出现转圈卡死；输入框仍可编辑，改完可直接再点 Connect |
+| A6-2 | Major | 连接页 | 输入不可达地址（如 `http://127.0.0.1:23999`）点 Connect | ≤5s 出现可见错误文案（Could not reach…），停留连接页、不白屏不闪退；输入框可改、Connect 可再点 |
+| A6-3 | Major | 已在线并打开会话 | 停掉后端 / 断网 | 顶部出现可见的 Offline / Reconnecting 提示（含 Reconnect 入口），已加载消息仍在；恢复后自动或点 Reconnect ≤10s 回到在线、提示消失 |
+| A6-4 | Major（必过） | 输入有效地址但后端无响应 | 点 Connect | 有 Connecting… 指示，不会永久停在 Connecting…：超时上限内给出错误文案并可再点 Connect 重试（超时上限为本轮新写，与 A6-1/A6-2/A6-3 同为必过项，不是可选项） |
+
+### G1 连接设置页（地址/端口可读可改、保存即生效、冷启动读回）
+
+**安卓基准（file:line）**
+
+| 环节 | 安卓 | 说明 |
+|---|---|---|
+| 当前电脑连接区 | `settings/SettingsView.kt:269-276` | `Connection` 区：`Host`（:270）、`Encryption`（:271，End-to-end / Transport only）、`Paired`（:272）、`Forget This Device`（:275） |
+| 电脑名 / 状态点 | `settings/SettingsView.kt:550-555`（`statusDot`：Online 绿 / Connecting 琥珀 / 其他灰） | 状态始终可见 |
+| 版本号 | `settings/SettingsView.kt:596-621`（`VersionRow`） | 当前电脑 + 版本 |
+| 连接日志 | `settings/SettingsView.kt:531-534`、`settings/ConnectionLogView.kt:56` | Connection log 入口与页面 |
+| 连接路线 | `settings/SettingsView.kt:695-712`（`RoutePreferenceRow`） | Automatic / Skip Tailscale / Relay only / Tailscale only |
+| 添加设备 | `settings/SettingsView.kt:262-263`（`Add a Device`） | 打开配对页 |
+
+**鸿蒙现状（`24f45df61`）**：`components/ConnectView.ets:221-241`（`Computer address` 标题 + `TextInput` + Connect）；`:307-354`（SAVED COMPUTERS 列表：Connect / X 删除，`:343 removeServer`）；`components/SettingsView.ets:92-140`（Computer 区：名称、url、Live/Reconnecting/Offline、版本、Reconnect / Disconnect）；`state/AppState.ets:89-116`（`init` 冷启动读 `servers` / `activeServer` 并自动 `connect`）、`:150-165`（`savePrefs`）、`:402`（`connect(server)`）。
+
+**已知缺口（供工程师实现参考，不另开卡）**：① `ConnectView.ets:14` `@State address: string = ''` 冷启动不回填上次地址 → 离线落到连接页时要重输，需从 `activeServer().url` 预填；② 已保存地址的「改」当前语义 = 在连接页输入新地址另存一条（旧地址保留在列表里可删）——可接受，但需在验收时按此判定。
+
+> 14:32 口径更新（@alma 确认）：原缺口「设置页没有 Encryption 一列」已转进判定集（见 G1-5）；「`SettingsView` 对勾 16→15」属清单 §13.2 的 Minor，**不在 §六 判定集**，改了随 704 一并入库、不改也不算 704 失败项。
+
+| # | 级别 | Given | When | Then（通过判据） |
+|---|---|---|---|---|
+| G1-1 | Major | 已保存过一台电脑（含端口） | 冷启动 App（含后端不可达落到连接页的情况） | 能读到上次地址：设置 Computer 区显示 `url`（含端口）；连接页输入框预填上次地址或已保存列表首项即上次地址，无需重输即可点 Connect |
+| G1-2 | Major | 已保存电脑地址 A | 在连接页把地址改为 B（同主机改端口也算）并点 Connect | 立即用 B 连接；成功后已保存列表 / 设置显示 B；再次冷启动读回 B |
+| G1-3 | Major | 已保存 A，并另存 B | 在已保存列表点 Connect 切到 B | 不重启即生效：状态 Connecting… → Live；A 仍保留在列表可回切 / 删除 |
+| G1-4 | Major | 已在线 | 打开设置 → Computer 区 | 显示当前电脑名、地址（含端口）、版本号、连接状态（Live/Reconnecting/Offline）；Reconnect / Disconnect 可点且生效；Disconnect 后不再自动重连该电脑 |
+| G1-5 | Major（14:32 由缺口转入判定集） | 已在线（直连或中继） | 查看设置 Computer 区 | 显示 Encryption：直连 = Transport only，A3 中继 = End-to-end（与安卓 `SettingsView.kt:271` 对齐）；**若 704 未实现此行，按 Minor 记录、不阻塞 704 通过** |
+| G1-6 | Minor | 已保存多台电脑 | 删除（X）当前电脑 | 当前电脑被移除且不自动重连，其它电脑保留 |
+
+**本轮不判（记 P1 待办，不进 704 判定集）**：连接日志页（`ConnectionLogView.kt:56`）、连接路线选择（`RoutePreferenceRow`，`SettingsView.kt:695`）。

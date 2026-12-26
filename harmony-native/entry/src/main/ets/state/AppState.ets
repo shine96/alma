@@ -34,6 +34,49 @@ export const CONN_CONNECTING = 'connecting';
 export const CONN_ONLINE = 'online';
 export const CONN_ERROR = 'error';
 
+/**
+ * A6-4 (parity spec §六): the Connecting… state must have a hard cap — a valid
+ * address whose backend never answers may not spin forever. The health probe
+ * behind Connect / Add is bounded to this many milliseconds; on timeout the
+ * user gets a visible error and can tap Connect again to retry.
+ */
+export const CONNECT_PROBE_TIMEOUT_MS = 5000;
+
+/**
+ * Bounds one /api/health probe: resolves with the health info, or rejects —
+ * with the probe's own error, or with a timeout ApiError once `timeoutMs`
+ * elapsed. The underlying request keeps running to its own transport timeout
+ * when the guard fires first; its late result is discarded here.
+ */
+export function probeHealthWithTimeout(health: Promise<HealthInfo>, url: string,
+  timeoutMs: number = CONNECT_PROBE_TIMEOUT_MS): Promise<HealthInfo> {
+  return new Promise<HealthInfo>((resolve: (value: HealthInfo) => void, reject: (reason: Object) => void) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) {
+        return;
+      }
+      done = true;
+      reject(new ApiError(0, 'Could not reach ' + url + ' — the computer did not answer in time. Check the address and tap Connect to retry.'));
+    }, timeoutMs);
+    health.then((h: HealthInfo) => {
+      if (done) {
+        return;
+      }
+      done = true;
+      clearTimeout(timer);
+      resolve(h);
+    }).catch((e: Object) => {
+      if (done) {
+        return;
+      }
+      done = true;
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
 export type Appearance = 'system' | 'light' | 'dark';
 
 export class AppState implements ThreadHost {
@@ -55,6 +98,10 @@ export class AppState implements ThreadHost {
   activeServerId: string = '';
   connState: string = CONN_DISCONNECTED;
   connError: string = '';
+  /** G1-5 (parity spec §六): true only for the e2e relay tunnel (A3). The
+   *  HarmonyOS client is direct-transport only until RelayBackend lands, so
+   *  this stays false and the settings row reads "Transport only". */
+  connE2e: boolean = false;
   health: HealthInfo | null = null;
 
   // Server data
@@ -278,6 +325,12 @@ export class AppState implements ThreadHost {
     return null;
   }
 
+  /** G1-5: the Encryption value of the settings Connection card — android
+   *  SettingsView.kt:271 `if (current.link.e2e) "End-to-end" else "Transport only"`. */
+  encryptionLabel(): string {
+    return this.connE2e ? 'End-to-end' : 'Transport only';
+  }
+
   /** Handle an alma://connect?... link or a typed address. Returns an error message, or ''. */
   async addServerFromInput(raw: string): Promise<string> {
     const trimmed = raw.trim();
@@ -319,7 +372,10 @@ export class AppState implements ThreadHost {
     const api = new AlmaApi(backend);
     let health: HealthInfo;
     try {
-      health = await api.health();
+      // A6-2 / A6-4: bounded probe — an unreachable or unresponsive address
+      // surfaces an error within CONNECT_PROBE_TIMEOUT_MS, not after the
+      // 15s connect / 60s read transport timeouts.
+      health = await probeHealthWithTimeout(api.health(), url);
     } catch (err) {
       this.connState = CONN_ERROR;
       this.connError = errorMessage(err as Object, 'Could not reach the computer at ' + url);
@@ -363,12 +419,36 @@ export class AppState implements ThreadHost {
     }
   }
 
+  /**
+   * G1-4: explicit user disconnect. Bumps connectSeq so any in-flight probe or
+   * socket event of the old session is discarded, and tears the socket down —
+   * ThreadSocket.stop() clears its redial timer, so nothing reconnects on its
+   * own afterwards. Reconnecting is only ever a user action (Reconnect /
+   * Connect / cold start with a saved active server).
+   */
   disconnect(): void {
     this.connectSeq += 1;
     this.teardown();
     this.connState = CONN_DISCONNECTED;
     this.connError = '';
     this.bump();
+  }
+
+  /**
+   * A6-3 / android AppModel.kt:924 `retryConnection()`: wake the socket now
+   * instead of waiting out the reconnect backoff. Used by the offline banner's
+   * Reconnect entry; falls back to a full connect when no socket exists.
+   */
+  retryConnection(): void {
+    const s = this.sock;
+    if (s !== null) {
+      s.redialNow();
+      return;
+    }
+    const srv = this.activeServer();
+    if (srv !== null) {
+      this.connect(srv);
+    }
   }
 
   async removeServer(id: string): Promise<void> {
@@ -405,6 +485,14 @@ export class AppState implements ThreadHost {
       this.sock.stop();
       this.sock = null;
     }
+    // G1-3: connecting to a saved computer makes it the active one right away
+    // (the connect page's saved list uses this path) — the settings card, the
+    // cold-start read-back, and the Reconnect targets then all agree on it.
+    if (this.activeServerId !== server.id) {
+      this.activeServerId = server.id;
+    }
+    server.lastUsedAt = Date.now();
+    this.savePrefs();
     this.connState = CONN_CONNECTING;
     this.connError = '';
     this.threads = [];
@@ -415,12 +503,14 @@ export class AppState implements ThreadHost {
     this.current = null;
     this.trash = [];
     this.socketConnected = false;
+    this.connE2e = false; // direct transport; flips with the relay tunnel (A3)
     this.bump();
 
     const backend = new DirectBackend(server.url);
     const api = new AlmaApi(backend);
     try {
-      const health = await api.health();
+      // A6-4: bounded probe — Connecting… can not outlive CONNECT_PROBE_TIMEOUT_MS.
+      const health = await probeHealthWithTimeout(api.health(), server.url);
       if (seq !== this.connectSeq) {
         return;
       }

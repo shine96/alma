@@ -57,11 +57,12 @@ test('the Lucide symbol table is the full Android set (206 symbols)', () => {
   assert.ok(sym.includes('export const SYM_STROKE: number = 1.55'), 'default stroke must stay 1.55');
 });
 
-test('Icon renders through Path with the 24 viewport and scales by transform', () => {
+test('Icon renders through Path in the 24 viewport mapped by Shape.viewPort', () => {
   assert.ok(icons.includes('SYM_VIEWPORT'), 'Icon must use the 24-unit viewport');
   assert.ok(icons.includes('strokeLineCap(LineCapStyle.Round)') && icons.includes('strokeLineJoin(LineJoinStyle.Round)'),
     'stroke caps/joins must be round like Compose ImageVector');
-  assert.ok(icons.includes('.scale('), 'Icon must scale the whole glyph so stroke widths scale too');
+  assert.ok(icons.includes('.viewPort({ x: 0, y: 0, width: SYM_VIEWPORT, height: SYM_VIEWPORT })'),
+    'Icon must map the 24-unit glyph through Shape.viewPort so geometry and strokes scale together');
   assert.ok(icons.includes('iconSize'), 'property must be iconSize (not size — collides with CustomComponent.size)');
 });
 
@@ -119,8 +120,13 @@ test('Icon keeps Android Sym size semantics (design/Sym.kt:237-296)', () => {
   assert.ok(icons.includes('const SYM_CANVAS: number = 1.35'), 'SYM_CANVAS must be 1.35');
   assert.ok(icons.includes('const SYM_CANVAS_CIRCLE: number = 1.15'), 'circle canvas must be 1.15');
   assert.ok(icons.includes('const SYM_CANVAS_VCHEVRON: number = 2.15'), 'v-chevron canvas must be 2.15');
-  assert.ok(icons.includes('this.glyphSize() / SYM_VIEWPORT'), 'glyph scale must use glyphSize()');
-  assert.ok(icons.includes('.width(this.boxSize())') && icons.includes('.height(this.boxSize())'), 'box must be iconSize * SYM_BOX');
+  // Paint through Shape.viewPort so the 24-unit glyph maps onto glyphSize in one step;
+  // a 24vp inner Stack + transform scale got clamped by the parent constraint when
+  // glyphSize < 24 (send/stop/search/model chevron/star stayed small).
+  assert.ok(icons.includes('.viewPort({ x: 0, y: 0, width: SYM_VIEWPORT, height: SYM_VIEWPORT })'), 'glyph must be painted via Shape.viewPort(24)');
+  assert.ok(icons.includes('.width(this.glyphSize())') && icons.includes('.height(this.glyphSize())'), 'shape must be sized to glyphSize()');
+  assert.ok(icons.includes('.width(this.layoutSize())') && icons.includes('.height(this.layoutSize())'), 'container must be layoutSize() = max(box, glyph)');
+  assert.ok(!icons.includes('.scale('), 'Icon must not rely on transform scale (clamped by parent constraint)');
   // Call sites hand Icon the Android `size` argument, never the raw glyph size.
   const chat = readFileSync(join(ets, 'components', 'ChatView.ets'), 'utf-8');
   assert.ok(chat.includes("Icon({ name: 'ArrowUpBold', iconSize: 15,"), 'send icon must carry Android size 15 (ComposerView.kt:1849)');

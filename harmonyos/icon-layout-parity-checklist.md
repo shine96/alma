@@ -292,3 +292,42 @@ QA 用源码（android 55a0c2b39 / 鸿蒙 998439edb）补齐了 6 行两侧 file
 - **对齐的调用点**：发送 `ArrowUpBold` 18→15、停止 `SquareFill` 14→15、顶栏 `Ellipsis` 20→18、返回 `ChevronLeft` 26→25、模型胶囊 `ChevronDown` 10→**8**（`TitleCapsule.kt:79` 8.dp × 2.15 = 17.2）、对勾 `Check` 16→15；侧栏 `Settings` 18→21（`toolbarSymbolSize("gearshape")` 20.9）、`SquarePen` 16→19（toolbar 默认 19）、`RotateCw` 18→**19**（toolbar 默认 19 → 25.65，侧栏与回收站一致）、排序 `Star/Clock` 15→16（菜单图标 16dp）、分组折叠 `ChevronRight/Down` 10→12（caption.semibold 12sp）、`Trash` 14→17（`Sym("trash")` 默认 17）；连接页 `ScanQrCode` 20→17（body 17sp）、`X` 14→13（PairingView.kt:84 13dp）。
 - **I1–I9 复核（画布 = 名义 × 系数，容差 ±1vp）**：I1 发送 15×1.35=20.25 ✅ / I2 停止 15×1.35=20.25 ✅ / I3 ⚙ 21×1.35=28.35（目标 28.2）✅ / I4 New chat 19×1.35=25.65 ✅ / I5 刷新 19×1.35=25.65 ✅ / I6 搜索 15×1.35=20.25 ✅ / I7 返回 25×1.35=33.75 ✅ / I8 模型下拉 8×2.15=17.2 ✅ / I9 星标 11×1.35=14.85 ✅。`host-tests/visual.test.ts` 已加这 9 行的计算守卫。
 - **守卫**：`host-tests/visual.test.ts` 新增 1 条（Sym 四个常数 + 调用点取值），host-tests 92/92。
+
+### 13.1 703 修复后复核（锚定 `24f45df61`，versionCode 703；PM 回写）
+
+> 源码口径：`git show 24f45df61:<path>`（不读工作区）。行号以 `24f45df61` 为准。
+
+| # | 鸿蒙 `24f45df61` | iconSize（名义） | 画布 = 名义 × 系数 | 目标 ±1vp | 判定 |
+|---|---|---|---|---|---|
+| I1 发送 | `components/ChatView.ets:762` `ArrowUpBold` | 15 | 20.25 | 20.25 | ✅ |
+| I2 停止 | `components/ChatView.ets:750` `SquareFill` | 15 | 20.25 | 20.25 | ✅ |
+| I3 ⚙ | `components/Sidebar.ets:363` `Settings` | 21 | 28.35 | 28.2 | ✅ |
+| I4 New chat | `components/Sidebar.ets:400` `SquarePen` | 19 | 25.65 | 25.65 | ✅ |
+| I5 刷新 | `components/Sidebar.ets:358` `RotateCw`（`TrashView.ets:47` 同为 19） | 19 | 25.65 | 25.65 | ✅ |
+| I6 搜索 | `components/Sidebar.ets:355` `Search` | 15 | 20.25 | 20.25 | ✅ |
+| I7 返回 | `components/ChatView.ets:622` `ChevronLeft`（`TrashView.ets:39` / `SettingsView.ets:76` 同为 25） | 25 | 33.75 | 33.75 | ✅ |
+| I8 模型下拉 | `components/ChatView.ets:647` `ChevronDown` | 8 | 17.2 | 17.2 | ✅ |
+| I9 星标 | `components/Sidebar.ets:150` `StarFill` | 11 | 14.85 | 14.85 | ✅ |
+
+- 两处更正来源：I5 按 `toolbarSymbolSize` 默认 19（`Sym.kt:277`，原 18）；I8 按 `TitleCapsule.kt:79` 的 8.dp（原 11）。
+- `Icon.ets` 四常数 1.25 / 1.35 / 1.15 / 2.15 与 `Sym.kt:237-296` 一致；703 时字形按 `glyphSize/24` 的 transform 缩放，704 起改为 `Shape.viewPort` 一步映射（几何与线宽同缩，见 §13.4）。
+- 本表为 703 走查的 I1–I9 基准行号；上文 §13 主节的 I1–I9 复核行是同一结论的摘要，逐行 file:line 以本表为准。704 提交后行号会漂，复核时以 `git show 24f45df61:<path>` 为源码口径。
+
+### 13.2 图标触控区（44dp）—— 不进本轮 703 判定集
+
+- 安卓基准：`Controls.kt:341` `NavGroupIcon` 触控区 44dp；`Sym.kt` 外框 `SYM_BOX = 1.25`（图标占位框，不等于触控区）。
+- 鸿蒙现状（源码估算，非真机测量）：侧栏 `Search` 触控区 ≈ 15×1.25 + 12 ≈ **30.75vp**；`Settings` ≈ 21×1.25 + 16 ≈ **42.25vp** —— 均小于 44dp，记 Minor。
+- 口径：703 走查判定集仍只有 §13.1 的 I1–I9（字形画布）；触控区偏差列下一批布局修复事项，不阻塞 703 出包与收尾。走查可用 uitest 量触控区作参考记录，不作为 703 的通过条件。
+- 另记一处 Minor（不在 I1–I9）：`SettingsView.ets:266` 默认模型对勾曾为 `iconSize: 16`，安卓 `SettingsView.kt:258` 为 15.dp —— **704 已改为 15**（安卓名义值），随 704 提交入库。
+
+### 13.3 清单回写状态
+
+- 仓库版 `harmonyos/icon-layout-parity-checklist.md`（`24f45df61`，294 行）的 §13 已含根因 / 修复 / I1–I9 复核，但尚无 §13.1 的逐行鸿蒙 file:line 与 §13.2 触控区一节；PM 工作区版（348 行）先补了这三节。
+- **704（本轮）**：@software-engineer 代 gtask_922b81f48b 收口时已将 §13.1–§13.3 合入仓库版；703 走查的 I1–I9 行号仍以 §13.1（锚定 `24f45df61`）为准。
+
+### 13.4 704：字形绘制从「内层 24vp Stack + transform.scale」改为 `Shape.viewPort`（本轮）
+
+- **根因（703 遗留）**：703 的 `Icon.ets` 把字形画在内层 24vp Stack 里再 `transform.scale({ x: glyphSize/24, y: glyphSize/24 })`。ArkUI 中 transform 不改变布局占位，且父级约束（如按钮/胶囊的固定高度）会先把 24vp 内层压小，缩放后再缩一次 —— glyphSize < 24 的图标（发送、停止、搜索、模型下拉、星标）实际渲染偏小。
+- **修复**：`components/Icon.ets` 改为 `Shape().viewPort({ x: 0, y: 0, width: 24, height: 24 }).width(glyphSize).height(glyphSize)`，24 单位字形空间一步映射到 glyphSize 方块（几何与线宽同缩，等价安卓 ImageVector 的 24 viewport）；外层 Stack 占位改为 `layoutSize() = max(boxSize, glyphSize)`，父约束不再把图标二次压小。无 transform 依赖，§13 画布系数语义不变。
+- **判定影响**：§13.1 的 I1–I9 目标值（名义 × 系数）不变；走查量的是字形 bounds，不受占位框变化影响。
+- **守卫**：`host-tests/visual.test.ts` 的 Icon 两条断言改为 viewPort 口径（不得再出现 `.scale(`；Shape 尺寸 = glyphSize；容器 = layoutSize）。

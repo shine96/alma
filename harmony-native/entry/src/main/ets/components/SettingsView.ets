@@ -110,6 +110,22 @@ export struct SettingsView {
               }
               .width('100%')
 
+              // G1-5 (parity spec §六): android SettingsView.kt:271 — the
+              // Encryption value of the Connection card. Direct = Transport
+              // only; it reads End-to-end once the relay tunnel (A3) lands.
+              if (this.s().activeServer() !== null) {
+                Row() {
+                  Text('Encryption')
+                    .fontSize(13)
+                    .fontColor(paletteFor(isDarkNow()).textSecondary)
+                  Blank()
+                  Text(this.s().encryptionLabel())
+                    .fontSize(13)
+                    .fontColor(paletteFor(isDarkNow()).textTertiary)
+                }
+                .width('100%')
+              }
+
               if (this.s().health !== null && this.s().health!.version !== null) {
                 Text('Alma on the computer: ' + this.s().health!.version)
                   .fontSize(12.5)
@@ -263,7 +279,9 @@ export struct SettingsView {
                   .layoutWeight(1)
 
                   if (this.s().settings.defaultModel === m.id) {
-                    Icon({ name: 'Check', iconSize: 16, tint: paletteFor(isDarkNow()).accent })
+                    // Android nominal size: SettingsView.kt:258 Sym("checkmark", 15.dp)
+                    // (checklist §13.2 Minor) — Icon applies the 1.35 canvas itself.
+                    Icon({ name: 'Check', iconSize: 15, tint: paletteFor(isDarkNow()).accent })
                   }
                 }
                 .width('100%')
@@ -282,7 +300,7 @@ export struct SettingsView {
               Text('Alma for HarmonyOS')
                 .fontSize(14.5)
                 .fontColor(paletteFor(isDarkNow()).text)
-              Text('Version 10.43 (698) · HarmonyOS 6.0+ (API 20)')
+              Text('Version 10.43 (704) · HarmonyOS 6.0+ (API 20)')
                 .fontSize(12.5)
                 .fontColor(paletteFor(isDarkNow()).textSecondary)
               Text('Phone, tablet and 2-in-1 share one ArkTS / ArkUI codebase.')

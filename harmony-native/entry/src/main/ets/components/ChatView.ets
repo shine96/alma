@@ -849,6 +849,9 @@ export struct ChatView {
 
         // A6: connection state is always visible over the chat — reconnecting or
         // offline keeps the messages already loaded on screen (never a blank page).
+        // A6-3 (parity spec §六): the note carries a Reconnect entry (android
+        // RootView.kt:268-291 — tapping it retries at once); it disappears by
+        // itself once the socket is back (sync_connected bumps rev).
         if (!this.socketLive()) {
           Row({ space: 8 }) {
             LoadingProgress().width(14).height(14).color(paletteFor(isDarkNow()).warn)
@@ -856,17 +859,12 @@ export struct ChatView {
               .fontSize(12.5)
               .fontColor(paletteFor(isDarkNow()).warn)
               .layoutWeight(1)
-            if (this.connState() !== 'online') {
-              Text('Reconnect')
-                .fontSize(12.5)
-                .fontColor(paletteFor(isDarkNow()).accent)
-                .onClick(() => {
-                  const srv = AppState.I.activeServer();
-                  if (srv !== null) {
-                    AppState.I.connect(srv);
-                  }
-                })
-            }
+            Text('Reconnect')
+              .fontSize(12.5)
+              .fontColor(paletteFor(isDarkNow()).accent)
+              .onClick(() => {
+                AppState.I.retryConnection();
+              })
           }
           .width('100%')
           .padding({ left: 14, right: 14, top: 6, bottom: 6 })
