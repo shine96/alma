@@ -887,7 +887,38 @@ export struct ChatView {
                 }
                 ForEach(this.keys(), (key: string, index: number) => {
                   ListItem() {
-                    MessageItem({ message: this.msgs()[index] })
+                    Column({ space: 4 }) {
+                      MessageItem({ message: this.msgs()[index] })
+                      if (this.model() !== null && this.model()!.isFailed(this.msgs()[index].id)) {
+                        Row({ space: 12 }) {
+                          Text('Not sent')
+                            .fontSize(12)
+                            .fontColor(paletteFor(isDarkNow()).danger)
+                          Text('Retry')
+                            .fontSize(12.5)
+                            .fontWeight(FontWeight.Medium)
+                            .fontColor(paletteFor(isDarkNow()).accent)
+                            .onClick(() => {
+                              const m = this.model();
+                              if (m !== null) {
+                                m.retrySend(this.msgs()[index].id);
+                              }
+                            })
+                          Text('Undo')
+                            .fontSize(12.5)
+                            .fontColor(paletteFor(isDarkNow()).textSecondary)
+                            .onClick(() => {
+                              const m = this.model();
+                              if (m !== null) {
+                                m.undoFailed(this.msgs()[index].id);
+                              }
+                            })
+                        }
+                        .width('100%')
+                        .justifyContent(FlexAlign.End)
+                        .padding({ right: 4 })
+                      }
+                    }
                   }
                 }, (key: string) => key)
                 ListItem() {

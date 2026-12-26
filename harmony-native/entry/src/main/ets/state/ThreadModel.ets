@@ -8,7 +8,7 @@ import {
   eventThreadId, isOptimistic, messageFrom, metaStr, optimisticMessage, roleOf, threadFrom,
   withActivePath, withEffort, withGenerating, withModel, withTitle, withWorkspace
 } from '../model/Models';
-import { DeltaAccumulator, MessageDelta, deltaFrom, withParts } from '../model/ChatDelta';
+import { DeltaAccumulator, MessageDelta, deltaFrom } from '../model/ChatDelta';
 import { ThreadLedger, rowKeys } from '../model/ThreadLedger';
 import { AlmaApi } from '../service/AlmaApi';
 import { ApiError } from '../service/Backend';
@@ -44,6 +44,14 @@ export interface SendOptions {
   resendOf?: string | null;
 }
 
+/** A send that failed before reaching the computer: its bubble stays in the list, marked "Not sent". */
+export interface FailedSend {
+  /** Optimistic message id; the same id is the bubble's row id. */
+  id: string;
+  text: string;
+  steer: boolean;
+}
+
 export class ThreadModel {
   threadId: string;
   thread: ChatThread | null = null;
@@ -58,6 +66,8 @@ export class ThreadModel {
   lastError: string | null = null;
   retryNote: string | null = null;
   sending: boolean = false;
+  /** Sends that failed (C3): each has a bubble in [messages]; Retry resends, Undo removes it. */
+  failedSends: FailedSend[] = [];
   isDraft: boolean = false;
   draftWorkspaceId: string | null = null;
   draftNoProject: boolean = false;
@@ -112,9 +122,20 @@ export class ThreadModel {
     const base = rowKeys(this.messages);
     const out: string[] = [];
     for (let i = 0; i < this.messages.length; i++) {
-      out.push(base[i] + '#' + ThreadModel.signature(this.messages[i]));
+      out.push(base[i] + '#' + ThreadModel.signature(this.messages[i]) +
+        (this.isFailed(this.messages[i].id) ? '!F' : ''));
     }
     return out;
+  }
+
+  /** True while the bubble for [id] is a send that failed (shows Not sent / Retry / Undo). */
+  isFailed(id: string): boolean {
+    for (let i = 0; i < this.failedSends.length; i++) {
+      if (this.failedSends[i].id === id) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static signature(m: ChatMessage): string {
@@ -340,12 +361,12 @@ export class ThreadModel {
 
     const created = await this.ensureCreated();
     if (!created) {
-      this.failSend(optimisticId, steer);
+      this.failSend(optimisticId, steer, text);
       return;
     }
     const socket = this.host.socket();
     if (socket === null) {
-      this.failSend(optimisticId, steer);
+      this.failSend(optimisticId, steer, text);
       this.lastError = 'Not connected';
       this.host.bump();
       return;
@@ -370,21 +391,20 @@ export class ThreadModel {
       this.sending = false;
       this.host.bump();
     } catch (err) {
-      this.failSend(optimisticId, steer);
+      this.failSend(optimisticId, steer, text);
       this.lastError = errorMessage(err as Object, 'Couldn\'t send');
       this.host.bump();
     }
   }
 
-  private failSend(optimisticId: string | null, steer: boolean): void {
+  private failSend(optimisticId: string | null, steer: boolean, text: string): void {
     this.sending = false;
     if (optimisticId !== null) {
-      const list = this.messages.slice();
-      const i = list.findIndex((m: ChatMessage) => m.id === optimisticId);
-      if (i >= 0) {
-        list[i] = withParts(list[i], []);
+      // The bubble keeps its text and is marked "Not sent" (isFailed) so the
+      // person can Retry or Undo it; nothing is removed until they choose.
+      if (!this.isFailed(optimisticId)) {
+        this.failedSends = this.failedSends.concat([{ id: optimisticId, text: text, steer: steer }]);
       }
-      this.messages = list;
     }
     if (!steer) {
       this.isGenerating = false;
@@ -392,6 +412,39 @@ export class ThreadModel {
     if (this.lastError === null) {
       this.lastError = 'Couldn\'t send';
     }
+    this.host.bump();
+  }
+
+  private removeMessage(id: string): void {
+    this.messages = this.messages.filter((m: ChatMessage) => m.id !== id);
+  }
+
+  /**
+   * Retry a failed send (C3): the old bubble is removed first, so the retry
+   * leaves exactly one message for that text whether it succeeds or fails again.
+   */
+  async retrySend(messageId: string): Promise<void> {
+    let found: FailedSend | null = null;
+    for (let i = 0; i < this.failedSends.length; i++) {
+      if (this.failedSends[i].id === messageId) {
+        found = this.failedSends[i];
+        break;
+      }
+    }
+    if (found === null) {
+      return;
+    }
+    this.failedSends = this.failedSends.filter((f: FailedSend) => f.id !== messageId);
+    this.removeMessage(messageId);
+    this.host.bump();
+    await this.send(found.text);
+  }
+
+  /** Undo a failed send: drop the "Not sent" bubble and the error banner. */
+  undoFailed(messageId: string): void {
+    this.failedSends = this.failedSends.filter((f: FailedSend) => f.id !== messageId);
+    this.removeMessage(messageId);
+    this.lastError = null;
     this.host.bump();
   }
 
