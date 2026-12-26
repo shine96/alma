@@ -102,9 +102,30 @@ export class ThreadModel {
     }
   }
 
-  /** Row keys for the message list (ForEach keys), keyed by send identity. */
+  /**
+   * Row keys for the message list (ForEach keys): the send identity
+   * (postmortem/364) plus a content signature. ArkUI's ForEach does not
+   * re-run an item's builder while its key stays the same, so a delta that
+   * changes a row must change its key or the streamed text never redraws.
+   */
   keys(): string[] {
-    return rowKeys(this.messages);
+    const base = rowKeys(this.messages);
+    const out: string[] = [];
+    for (let i = 0; i < this.messages.length; i++) {
+      out.push(base[i] + '#' + ThreadModel.signature(this.messages[i]));
+    }
+    return out;
+  }
+
+  private static signature(m: ChatMessage): string {
+    let h = m.parts.length.toString() + ':' + (metaStr(m, 'slotId') ?? '');
+    for (let i = 0; i < m.parts.length; i++) {
+      const p = m.parts[i];
+      h += '|' + p.kind.toString() + ',' + p.text.length.toString() + ',' + (p.state ?? '') + ',' +
+        (p.errorText !== null ? p.errorText.length.toString() : '') + ',' + p.stdout.length.toString() + ',' +
+        (p.output !== null ? '1' : '0') + ',' + (p.toolCallId ?? '') + ',' + p.hasStreamingOutput.toString();
+    }
+    return h;
   }
 
   // ------------------------------------------------------------------ loading
