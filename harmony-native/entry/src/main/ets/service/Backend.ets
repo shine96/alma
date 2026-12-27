@@ -36,6 +36,26 @@ export interface BackendSocket {
   close(): Promise<void>;
 }
 
+/**
+ * What AlmaApi / ThreadSocket / AppState consume from a backend (A3): the
+ * direct LAN transport (DirectBackend) and the E2E relay tunnel
+ * (relay/RelayBackend.ets) both implement it, so the app layer is agnostic
+ * of how the bytes travel — android networking/Backend.kt split.
+ */
+export interface AlmaBackend {
+  base: string;
+  host: string;
+  request(method: string, path: string, headers: Record<string, string>, body: string | null,
+    timeoutMs: number): Promise<HttpResponse>;
+  get(path: string, headers: Record<string, string>): Promise<HttpResponse>;
+  delete(path: string): Promise<HttpResponse>;
+  postJson(path: string, json: JObj): Promise<HttpResponse>;
+  putJson(path: string, json: JObj): Promise<HttpResponse>;
+  requestBinary(method: string, path: string, headers: Record<string, string>, body: ArrayBuffer,
+    timeoutMs: number): Promise<HttpResponse>;
+  socket(path: string): BackendSocket;
+}
+
 export function headersOf(resp: http.HttpResponse): Record<string, string> {
   const out: Record<string, string> = {};
   const raw = asObj(resp.header as Object);
@@ -55,7 +75,7 @@ export function headersOf(resp: http.HttpResponse): Record<string, string> {
   return out;
 }
 
-export class DirectBackend {
+export class DirectBackend implements AlmaBackend {
   base: string;
   host: string;
   readonly isEncrypted: boolean;

@@ -13,8 +13,10 @@ import {
 import { ThreadModel, ThreadHost } from './ThreadModel';
 import { ThreadSort } from './ThreadGrouping';
 import { AlmaApi, HealthInfo } from '../service/AlmaApi';
-import { ApiError, DirectBackend, normalizeServerUrl, parsePairingLink } from '../service/Backend';
+import { AlmaBackend, ApiError, DirectBackend, normalizeServerUrl, parsePairingLink } from '../service/Backend';
 import { ThreadSocket } from '../service/ThreadSocket';
+import { RelayBackend } from '../relay/RelayBackend';
+import { RelayTunnel, TunnelStateKind } from '../relay/RelayTunnel';
 
 export interface SavedServer {
   id: string;
@@ -22,6 +24,10 @@ export interface SavedServer {
   name: string;
   deviceId: string;
   lastUsedAt: number;
+  /** A3: connected through the E2E relay tunnel (pairing link e2e=1). */
+  e2e: boolean;
+  /** A3: pairing code `k` of the e2e link — the relay routing secret. */
+  code: string;
 }
 
 export interface PendingPairing {
@@ -126,7 +132,8 @@ export class AppState implements ThreadHost {
   threadSort: ThreadSort = 'pinned';
   pendingPairing: PendingPairing | null = null;
 
-  private backend: DirectBackend | null = null;
+  private backend: AlmaBackend | null = null;
+  private tunnel: RelayTunnel | null = null;
   private apiObj: AlmaApi | null = null;
   private sock: ThreadSocket | null = null;
   private connectSeq: number = 0;
@@ -189,6 +196,8 @@ export class AppState implements ThreadHost {
         name: strAt(o, 'name') ?? '',
         deviceId: strAt(o, 'deviceId') ?? '',
         lastUsedAt: (o['lastUsedAt'] as number) ?? 0,
+        e2e: o['e2e'] === true,
+        code: strAt(o, 'code') ?? '',
       });
     }
     return out;
@@ -203,7 +212,10 @@ export class AppState implements ThreadHost {
       const rows: Object[] = [];
       for (let i = 0; i < this.servers.length; i++) {
         const s = this.servers[i];
-        const row: JObj = { 'id': s.id, 'url': s.url, 'name': s.name, 'deviceId': s.deviceId, 'lastUsedAt': s.lastUsedAt };
+        const row: JObj = {
+          'id': s.id, 'url': s.url, 'name': s.name, 'deviceId': s.deviceId, 'lastUsedAt': s.lastUsedAt,
+          'e2e': s.e2e, 'code': s.code
+        };
         rows.push(row);
       }
       p.putSync('servers', JSON.stringify(rows));
@@ -343,11 +355,8 @@ export class AppState implements ThreadHost {
         return 'That pairing link is not valid';
       }
       if (link.e2e) {
-        this.pendingPairing = { raw: trimmed, e2e: true };
-        this.bump();
-        return 'This is an end-to-end encrypted relay pairing link. The relay tunnel is not available on HarmonyOS yet — enter the computer\'s LAN address (http://<ip>:23001) instead.';
+        return this.addRelayServer(link.url, link.code);
       }
-      return this.addServer(link.url);
     }
     return this.addServer(trimmed);
   }
@@ -389,7 +398,62 @@ export class AppState implements ThreadHost {
       return this.connError;
     }
     const saved: SavedServer = {
-      id: uuid(), url: url, name: health.name ?? backend.host, deviceId: health.deviceId ?? '', lastUsedAt: Date.now()
+      id: uuid(), url: url, name: health.name ?? backend.host, deviceId: health.deviceId ?? '', lastUsedAt: Date.now(),
+      e2e: false, code: ''
+    };
+    this.servers = this.servers.concat([saved]);
+    this.activeServerId = saved.id;
+    this.savePrefs();
+    await this.connect(saved);
+    return '';
+  }
+
+  /**
+   * A3-1: connect through the E2E relay tunnel from a pairing link
+   * alma://connect?u=<relay>&k=<code>&e2e=1. The relay origin + code are saved
+   * as the computer (url = relay origin, e2e = true), probed through the
+   * tunnel (bounded by CONNECT_PROBE_TIMEOUT_MS), and the same tunnel then
+   * backs AlmaApi and ThreadSocket.
+   */
+  async addRelayServer(origin: string, code: string): Promise<string> {
+    const clean = origin.replace(/\/+$/, '');
+    for (let i = 0; i < this.servers.length; i++) {
+      const s = this.servers[i];
+      if (s.e2e && s.url === clean && s.code === code) {
+        this.activeServerId = s.id;
+        s.lastUsedAt = Date.now();
+        this.savePrefs();
+        await this.connect(s);
+        return '';
+      }
+    }
+    const tunnel = new RelayTunnel(clean, code);
+    const backend = new RelayBackend(tunnel, clean);
+    const api = new AlmaApi(backend);
+    this.connState = CONN_CONNECTING;
+    this.connError = '';
+    this.bump();
+    let health: HealthInfo;
+    try {
+      health = await probeHealthWithTimeout(api.health(), clean);
+    } catch (err) {
+      tunnel.disconnect();
+      this.connState = CONN_ERROR;
+      this.connError = errorMessage(err as Object, 'Could not reach the computer through the relay');
+      this.bump();
+      return this.connError;
+    }
+    if (!health.ok) {
+      tunnel.disconnect();
+      this.connState = CONN_ERROR;
+      this.connError = 'The relay answered, but not as an Alma computer';
+      this.bump();
+      return this.connError;
+    }
+    tunnel.disconnect();
+    const saved: SavedServer = {
+      id: uuid(), url: clean, name: health.name ?? backend.host, deviceId: health.deviceId ?? '',
+      lastUsedAt: Date.now(), e2e: true, code: code
     };
     this.servers = this.servers.concat([saved]);
     this.activeServerId = saved.id;
@@ -440,6 +504,9 @@ export class AppState implements ThreadHost {
    * Reconnect entry; falls back to a full connect when no socket exists.
    */
   retryConnection(): void {
+    if (this.tunnel !== null) {
+      this.tunnel.retryNow();
+    }
     const s = this.sock;
     if (s !== null) {
       s.redialNow();
@@ -468,6 +535,12 @@ export class AppState implements ThreadHost {
       this.sock.stop();
       this.sock = null;
     }
+    if (this.tunnel !== null) {
+      const t = this.tunnel;
+      this.tunnel = null;
+      t.stateChanged = () => {};
+      t.disconnect();
+    }
     this.apiObj = null;
     this.backend = null;
     this.socketConnected = false;
@@ -484,6 +557,12 @@ export class AppState implements ThreadHost {
     if (this.sock !== null) {
       this.sock.stop();
       this.sock = null;
+    }
+    if (this.tunnel !== null) {
+      const oldTunnel = this.tunnel;
+      this.tunnel = null;
+      oldTunnel.stateChanged = () => {};
+      oldTunnel.disconnect();
     }
     // G1-3: connecting to a saved computer makes it the active one right away
     // (the connect page's saved list uses this path) — the settings card, the
@@ -503,10 +582,43 @@ export class AppState implements ThreadHost {
     this.current = null;
     this.trash = [];
     this.socketConnected = false;
-    this.connE2e = false; // direct transport; flips with the relay tunnel (A3)
+    this.connE2e = server.e2e && server.code.length > 0;
     this.bump();
 
-    const backend = new DirectBackend(server.url);
+    let backend: AlmaBackend;
+    if (this.connE2e) {
+      // A3: the E2E relay tunnel carries every request and socket of this session.
+      const tunnel = new RelayTunnel(server.url, server.code);
+      this.tunnel = tunnel;
+      tunnel.stateChanged = (kind: TunnelStateKind, _reason: string) => {
+        if (seq !== this.connectSeq || this.tunnel !== tunnel) {
+          return;
+        }
+        if (kind === 'closed') {
+          if (tunnel.pairingReplaced) {
+            this.connState = CONN_ERROR;
+            this.connError = 'This computer\'s pairing code was changed. Pair again.';
+          } else {
+            // A3-3: link dropped — the tunnel redials by itself; keep the UI
+            // out of a stuck state and show Connecting until it is ready.
+            this.connState = CONN_CONNECTING;
+            this.connError = '';
+          }
+          this.bump();
+        } else if (kind === 'ready') {
+          const wasOnline = this.connState === CONN_ONLINE;
+          this.connState = CONN_ONLINE;
+          this.connError = '';
+          this.bump();
+          if (wasOnline) {
+            this.refreshAll();
+          }
+        }
+      };
+      backend = new RelayBackend(tunnel, server.url);
+    } else {
+      backend = new DirectBackend(server.url);
+    }
     const api = new AlmaApi(backend);
     try {
       // A6-4: bounded probe — Connecting… can not outlive CONNECT_PROBE_TIMEOUT_MS.
@@ -528,6 +640,12 @@ export class AppState implements ThreadHost {
       }
       this.connState = CONN_ERROR;
       this.connError = errorMessage(err as Object, 'Could not reach ' + server.url);
+      if (this.tunnel !== null) {
+        const failedTunnel = this.tunnel;
+        this.tunnel = null;
+        failedTunnel.stateChanged = () => {};
+        failedTunnel.disconnect();
+      }
       this.bump();
       return;
     }

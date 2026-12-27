@@ -7,7 +7,7 @@ import {
   AppSettings, ChatMessage, ChatThread, ModelInfo, ThreadListing, ThreadPage, Workspace,
   listingFrom, listingWith, messageFrom, modelFrom, settingsFrom, threadFrom, workspaceFrom
 } from '../model/Models';
-import { ApiError, DirectBackend, HttpResponse, bodyObj, errorOf } from './Backend';
+import { AlmaBackend, ApiError, HttpResponse, bodyObj, errorOf } from './Backend';
 
 export interface HealthInfo {
   ok: boolean;
@@ -22,14 +22,14 @@ export interface UploadedImage {
 }
 
 export class AlmaApi {
-  backend: DirectBackend;
+  backend: AlmaBackend;
   listing: ThreadListing | null = null;
   private modelsHeld: ModelInfo[] | null = null;
   private modelsEtag: string | null = null;
   private settingsHeld: AppSettings | null = null;
   private settingsEtag: string | null = null;
 
-  constructor(backend: DirectBackend) {
+  constructor(backend: AlmaBackend) {
     this.backend = backend;
   }
 

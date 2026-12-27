@@ -6,7 +6,7 @@
 import { JObj, parseObj } from '../common/Json';
 import { localTimeZone, uuid } from '../common/Util';
 import { ThreadEvent, threadEventFrom } from '../model/Models';
-import { BackendSocket, DirectBackend } from './Backend';
+import { AlmaBackend, BackendSocket } from './Backend';
 
 export interface FileAttachment {
   mediaType: string;
@@ -42,7 +42,7 @@ interface Waiter {
 }
 
 export class ThreadSocket {
-  private backend: DirectBackend;
+  private backend: AlmaBackend;
   private socket: BackendSocket | null = null;
   private stopped: boolean = true;
   private connecting: boolean = false;
@@ -55,7 +55,7 @@ export class ThreadSocket {
   isConnected: boolean = false;
   onEvent: (e: ThreadEvent) => void = () => {};
 
-  constructor(backend: DirectBackend) {
+  constructor(backend: AlmaBackend) {
     this.backend = backend;
   }
 

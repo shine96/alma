@@ -2,7 +2,7 @@
   "app": {
     "bundleName": "com.jiyu.alma",
     "vendor": "Alma",
-    "versionCode": 706,
+    "versionCode": 707,
     "versionName": "10.43",
     "icon": "$media:app_icon",
     "label": "$string:app_name"

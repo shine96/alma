@@ -25,7 +25,7 @@ function healthFixture(ok: boolean = true): HealthInfo {
 }
 
 function savedServer(id: string, url: string): SavedServer {
-  return { id: id, url: url, name: 'computer ' + id, deviceId: '', lastUsedAt: 0 };
+  return { id: id, url: url, name: 'computer ' + id, deviceId: '', lastUsedAt: 0, e2e: false, code: '' };
 }
 
 // ---------------------------------------------------------------- A6-4: the probe cap
